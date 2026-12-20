@@ -1,0 +1,172 @@
+:root {
+  --jf-bg: #f4f6fb;
+  --jf-surface: #ffffff;
+  --jf-primary: #5b46f6;
+  --jf-like: #10b981;
+  --jf-pass: #ef4444;
+  --jf-text: #111827;
+  --jf-muted: #6b7280;
+}
+
+html,
+body {
+  background-color: var(--jf-bg);
+  color: var(--jf-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.jf-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.jf-navbar {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.65rem 1.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.jf-card-stage {
+  max-width: 680px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.jf-tinder-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 18px 45px rgba(17, 24, 39, 0.1);
+  border: 1px solid #e5e7eb;
+  padding: 1.75rem;
+  user-select: none;
+  touch-action: pan-y;
+  transition: box-shadow 0.2s ease;
+}
+
+.jf-tinder-card.is-dragging {
+  cursor: grabbing;
+}
+
+.jf-stamp {
+  position: absolute;
+  top: 24px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 10px;
+  font-weight: 900;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  border: 4px solid;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.jf-stamp-like {
+  left: 24px;
+  color: var(--jf-like);
+  border-color: var(--jf-like);
+  transform: rotate(-12deg);
+}
+
+.jf-stamp-pass {
+  right: 24px;
+  color: var(--jf-pass);
+  border-color: var(--jf-pass);
+  transform: rotate(12deg);
+}
+
+.jf-company-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  object-fit: contain;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  padding: 8px;
+  flex-shrink: 0;
+}
+
+.jf-company-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #5b46f6, #8b5cf6);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jf-big-metric {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+}
+
+.jf-big-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.jf-kbd {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  color: #374151;
+}
+
+.jf-kanban-col {
+  background: #eef2f7;
+  border-radius: 16px;
+  padding: 0.85rem;
+  min-height: 420px;
+}
+
+.jf-kanban-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 0.85rem;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .jf-desktop-controls {
+    display: none !important;
+  }
+  .jf-tinder-card {
+    padding: 1.2rem;
+    border-radius: 18px;
+  }
+  .jf-company-logo,
+  .jf-company-avatar {
+    width: 68px;
+    height: 68px;
+    font-size: 1.5rem;
+  }
+  .jf-big-value {
+    font-size: 1.1rem;
+  }
+}
+
+@media (min-width: 769px) {
+  .jf-mobile-controls {
+    display: none !important;
+  }
+}

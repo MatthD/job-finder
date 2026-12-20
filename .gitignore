@@ -1,4 +1,9 @@
-*.beam
-*.ez
-/build
-erl_crash.dump
+node_modules
+.nuxt
+.output
+dist
+src-tauri/target
+src-tauri/gen
+.DS_Store
+*.db
+.env
