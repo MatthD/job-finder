@@ -562,6 +562,7 @@ mod tests {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         };
         let criteria = UserCriteria::default();
         score_heuristic(&mut job, &criteria);
@@ -608,6 +609,7 @@ mod tests {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         };
 
         let jobs = vec![

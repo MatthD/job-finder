@@ -9,13 +9,13 @@
       >
         <h2 class="title is-5 mb-0">
           <b-icon icon="target" class="mr-2" type="is-primary" />
-          Critères de recherche
+          {{ t('settings.sec_criteria') }}
         </h2>
         <div class="is-flex is-align-items-center" style="gap: 0.75rem;">
           <span class="is-size-7 has-text-weight-semibold" :class="savingCriteria ? 'has-text-info' : 'has-text-success'">
-            <span v-if="savingCriteria">⏳ Sauvegarde...</span>
+            <span v-if="savingCriteria">{{ t('settings.saving') }}</span>
             <span v-else-if="criteriaSavedMsg">{{ criteriaSavedMsg }}</span>
-            <span v-else class="has-text-grey">Sauvegarde auto</span>
+            <span v-else class="has-text-grey">{{ t('settings.autosave') }}</span>
           </span>
           <b-icon :icon="openSections.criteria ? 'chevron-up' : 'chevron-down'" />
         </div>
@@ -23,50 +23,50 @@
 
       <div v-if="openSections.criteria && localCriteria" class="mt-4 pt-3" style="border-top: 1px solid #eef2f7;">
         <b-field
-          label="Métier / Poste recherché (OU logique dans le titre)"
-          message="Séparez plusieurs intitulés par une virgule ou 'ou' (ex: Développeur Rust, Lead Fullstack)"
+          :label="t('settings.job_title')"
+          :message="t('settings.job_title_msg')"
         >
-          <b-input v-model="localCriteria.job_title" placeholder="Ex: Développeur Fullstack, Rust Engineer" />
+          <b-input v-model="localCriteria.job_title" :placeholder="t('settings.job_title_ph')" />
         </b-field>
 
         <b-field
-          label="Mots-clés / Stack (OU logique dans le titre + texte intégral)"
-          message="Séparés par des virgules — chaque terme trouvé sera surligné en jaune/orange"
+          :label="t('settings.keywords')"
+          :message="t('settings.keywords_msg')"
         >
           <b-input v-model="keywordsText" placeholder="Rust, TypeScript, Nuxt, Kubernetes" />
         </b-field>
 
         <div class="columns">
           <div class="column is-4">
-            <b-field label="Contrat">
+            <b-field :label="t('settings.contract')">
               <b-select v-model="localCriteria.contract_type" expanded>
-                <option value="both">💼 CDI &amp; Freelance</option>
-                <option value="cdi">🏢 CDI uniquement</option>
-                <option value="freelance">🚀 Freelance uniquement</option>
+                <option value="both">{{ t('filter.contract_both') }}</option>
+                <option value="cdi">{{ t('filter.contract_cdi') }}</option>
+                <option value="freelance">{{ t('filter.contract_freelance') }}</option>
               </b-select>
             </b-field>
           </div>
           <div class="column is-4">
-            <b-field label="Remote">
+            <b-field :label="t('settings.remote')">
               <b-select v-model="localCriteria.remote_preference" expanded :disabled="localCriteria.any_remote">
-                <option value="full_remote">🏠 Full Remote</option>
-                <option value="hybrid">🔀 Hybride</option>
-                <option value="onsite">📍 Sur site</option>
+                <option value="full_remote">{{ t('filter.remote_full') }}</option>
+                <option value="hybrid">{{ t('filter.remote_hybrid') }}</option>
+                <option value="onsite">{{ t('filter.remote_onsite') }}</option>
               </b-select>
             </b-field>
           </div>
           <div class="column is-4">
-            <b-field label="Zone géo">
+            <b-field :label="t('settings.geo')">
               <b-select v-model="localCriteria.geo_scope" expanded>
-                <option value="france">🇫🇷 France</option>
-                <option value="germany">🇩🇪 Allemagne</option>
-                <option value="luxembourg">🇱🇺 Luxembourg</option>
-                <option value="united_kingdom">🇬🇧 Grande-Bretagne</option>
-                <option value="switzerland">🇨🇭 Suisse</option>
-                <option value="europe">🇪🇺 Europe</option>
-                <option value="us">🇺🇸 US</option>
-                <option value="asia">🌏 Asie</option>
-                <option value="world">🌎 World</option>
+                <option value="france">{{ t('geo.france') }}</option>
+                <option value="germany">{{ t('geo.germany') }}</option>
+                <option value="luxembourg">{{ t('geo.luxembourg') }}</option>
+                <option value="united_kingdom">{{ t('geo.united_kingdom') }}</option>
+                <option value="switzerland">{{ t('geo.switzerland') }}</option>
+                <option value="europe">{{ t('geo.europe') }}</option>
+                <option value="us">{{ t('geo.us') }}</option>
+                <option value="asia">{{ t('geo.asia') }}</option>
+                <option value="world">{{ t('geo.world') }}</option>
               </b-select>
             </b-field>
           </div>
@@ -74,21 +74,22 @@
 
         <b-field>
           <b-checkbox v-model="localCriteria.any_remote">
-            🌍 Accepter tous les modes (Full Remote, Hybride ou Sur site)
+            {{ t('settings.any_remote') }}
           </b-checkbox>
         </b-field>
 
         <div class="columns">
           <div class="column is-6">
-            <b-field label="Ville préférée (si Hybride ou Sur site)">
-              <b-input v-model="localCriteria.city" placeholder="Paris, Lyon, Bordeaux..." :disabled="localCriteria.any_remote" />
+            <b-field :label="t('settings.city')">
+              <b-input v-model="localCriteria.city" placeholder="Paris, Lyon, Berlin..." :disabled="localCriteria.any_remote" />
             </b-field>
           </div>
           <div class="column is-6">
-            <b-field label="Langue des résumés & coaching IA">
-              <b-select v-model="localCriteria.preferred_language" expanded>
-                <option value="fr">🇫🇷 Français</option>
-                <option value="en">🇬🇧 English</option>
+            <b-field :label="t('settings.lang')">
+              <b-select v-model="localCriteria.preferred_language" expanded @update:model-value="onLanguageSelect">
+                <option v-for="lang in locales" :key="lang.code" :value="lang.code">
+                  {{ lang.flag }} {{ lang.label }}
+                </option>
               </b-select>
             </b-field>
           </div>
@@ -96,22 +97,22 @@
 
         <div class="columns">
           <div class="column is-3">
-            <b-field label="Salaire CDI Min (€/an)">
+            <b-field :label="t('settings.salary_min')">
               <b-input v-model.number="localCriteria.salary_min" type="number" placeholder="55000" />
             </b-field>
           </div>
           <div class="column is-3">
-            <b-field label="Salaire CDI Max (€/an)">
+            <b-field :label="t('settings.salary_max')">
               <b-input v-model.number="localCriteria.salary_max" type="number" placeholder="85000" />
             </b-field>
           </div>
           <div class="column is-3">
-            <b-field label="TJM Min (€/j)">
+            <b-field :label="t('settings.tjm_min')">
               <b-input v-model.number="localCriteria.tjm_min" type="number" placeholder="550" />
             </b-field>
           </div>
           <div class="column is-3">
-            <b-field label="TJM Max (€/j)">
+            <b-field :label="t('settings.tjm_max')">
               <b-input v-model.number="localCriteria.tjm_max" type="number" placeholder="850" />
             </b-field>
           </div>
@@ -128,19 +129,19 @@
       >
         <h2 class="title is-5 mb-0">
           <b-icon icon="account-card-outline" class="mr-2" type="is-info" />
-          Profil candidat (CV)
+          {{ t('settings.sec_profile') }}
         </h2>
         <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
           <span v-if="localCriteria?.cv_text" class="tag is-success is-light is-small">
-            Renseigné
+            {{ t('settings.filled') }}
           </span>
-          <span v-else class="tag is-warning is-light is-small">À compléter</span>
+          <span v-else class="tag is-warning is-light is-small">{{ t('settings.incomplete') }}</span>
           <b-icon :icon="openSections.profile ? 'chevron-up' : 'chevron-down'" />
         </div>
       </div>
 
       <div v-if="openSections.profile && localCriteria" class="mt-4 pt-3" style="border-top: 1px solid #eef2f7;">
-        <b-field label="CV (import .pdf, .txt, .md, .html)">
+        <b-field :label="t('settings.cv_import')">
           <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.75rem;">
             <input type="file" accept=".txt,.md,.html,.htm,.pdf" @change="onCvFileSelected" />
             <span v-if="localCriteria.cv_filename" class="tag is-success is-light">
@@ -149,19 +150,19 @@
           </div>
         </b-field>
         <p class="is-size-7 has-text-grey mb-2">
-          Astuce : vous pouvez aussi exporter votre profil LinkedIn en PDF (« Plus » → « Enregistrer en PDF ») et l'importer ici.
+          {{ t('settings.cv_tip') }}
         </p>
 
         <p v-if="cvImportMsg" class="is-size-7 mb-3" :class="cvImportOk ? 'has-text-success' : 'has-text-warning-dark'">
           {{ cvImportMsg }}
         </p>
 
-        <b-field label="Texte du CV (sauvegarde auto 5 s)">
+        <b-field :label="t('settings.cv_text')">
           <b-input
             v-model="localCriteria.cv_text"
             type="textarea"
             rows="7"
-            placeholder="Importez votre CV PDF ou collez ici l'ensemble de votre parcours..."
+            :placeholder="t('settings.cv_text_ph')"
           />
         </b-field>
       </div>
@@ -176,18 +177,18 @@
       >
         <h2 class="title is-5 mb-0">
           <b-icon icon="key-outline" class="mr-2" type="is-warning" />
-          Clés API (Offres d'emploi)
+          {{ t('settings.sec_apis') }}
         </h2>
         <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
           <span class="is-size-7" :class="savingSettings ? 'has-text-info' : 'has-text-grey'">
-            {{ savingSettings ? '⏳ Sauvegarde...' : settingsSavedMsg || 'Sauvegarde auto' }}
+            {{ savingSettings ? t('settings.saving') : settingsSavedMsg || t('settings.autosave') }}
           </span>
           <b-icon :icon="openSections.apis ? 'chevron-up' : 'chevron-down'" />
         </div>
       </div>
 
       <div v-if="openSections.apis && localSettings" class="mt-4 pt-3" style="border-top: 1px solid #eef2f7;">
-        <b-field label="France Travail — Client ID / Secret">
+        <b-field :label="t('settings.ft_label')">
           <div class="columns is-variable is-2">
             <div class="column">
               <b-input v-model="localSettings.france_travail_client_id" placeholder="Client ID" />
@@ -198,7 +199,7 @@
           </div>
         </b-field>
 
-        <b-field label="Adzuna API — App ID / App Key">
+        <b-field :label="t('settings.adzuna_label')">
           <div class="columns is-variable is-2">
             <div class="column">
               <b-input v-model="localSettings.adzuna_app_id" placeholder="App ID" />
@@ -211,20 +212,24 @@
 
         <div class="columns">
           <div class="column is-6">
-            <b-field label="Google Jobs / JSearch (RapidAPI Key)">
+            <b-field :label="t('settings.jsearch_label')">
               <b-input v-model="localSettings.rapidapi_key" type="password" password-reveal placeholder="X-RapidAPI-Key" />
             </b-field>
           </div>
           <div class="column is-6">
-            <b-field label="TheirStack API Key">
+            <b-field :label="t('settings.theirstack_label')">
               <b-input v-model="localSettings.theirstack_api_key" type="password" password-reveal placeholder="Bearer token" />
             </b-field>
           </div>
         </div>
 
+        <b-field :label="t('settings.fantastic_label')">
+          <b-input v-model="localSettings.fantastic_jobs_api_key" type="password" password-reveal placeholder="Bearer API key (data.fantastic.jobs)" />
+        </b-field>
+
         <b-field>
           <b-switch v-model="localSettings.use_demo_fallback">
-            🧪 Activer les offres de démonstration si aucune API ne répond
+            {{ t('settings.demo_switch') }}
           </b-switch>
         </b-field>
       </div>
@@ -239,14 +244,14 @@
       >
         <h2 class="title is-5 mb-0">
           <b-icon icon="cloud-outline" class="mr-2" type="is-success" />
-          Nuage de boards ATS (Greenhouse, Lever, Ashby)
+          {{ t('settings.sec_ats') }}
         </h2>
         <b-icon :icon="openSections.ats ? 'chevron-up' : 'chevron-down'" />
       </div>
 
       <div v-if="openSections.ats && localSettings" class="mt-4 pt-3" style="border-top: 1px solid #eef2f7;">
         <div class="mb-4">
-          <label class="label is-small">Greenhouse Boards (cliquez pour sélectionner)</label>
+          <label class="label is-small">{{ t('settings.ats_gh') }}</label>
           <div v-if="atsPresets" class="jf-tag-cloud mb-2">
             <span
               v-for="slug in mergeCloud(atsPresets.greenhouse, localSettings.greenhouse_boards)"
@@ -258,11 +263,11 @@
               {{ isSelected(localSettings.greenhouse_boards, slug) ? '✓ ' : '+ ' }}{{ slug }}
             </span>
           </div>
-          <b-input v-model="greenhouseText" size="is-small" placeholder="Ajouter manuellement (ex: alan, stripe)" />
+          <b-input v-model="greenhouseText" size="is-small" :placeholder="t('settings.ats_manual')" />
         </div>
 
         <div class="mb-4">
-          <label class="label is-small">Lever Companies (cliquez pour sélectionner)</label>
+          <label class="label is-small">{{ t('settings.ats_lever') }}</label>
           <div v-if="atsPresets" class="jf-tag-cloud mb-2">
             <span
               v-for="slug in mergeCloud(atsPresets.lever, localSettings.lever_companies)"
@@ -274,11 +279,11 @@
               {{ isSelected(localSettings.lever_companies, slug) ? '✓ ' : '+ ' }}{{ slug }}
             </span>
           </div>
-          <b-input v-model="leverText" size="is-small" placeholder="Ajouter manuellement (ex: mistral, ledger)" />
+          <b-input v-model="leverText" size="is-small" :placeholder="t('settings.ats_manual')" />
         </div>
 
         <div>
-          <label class="label is-small">Ashby Boards (cliquez pour sélectionner)</label>
+          <label class="label is-small">{{ t('settings.ats_ashby') }}</label>
           <div v-if="atsPresets" class="jf-tag-cloud mb-2">
             <span
               v-for="slug in mergeCloud(atsPresets.ashby, localSettings.ashby_boards)"
@@ -290,7 +295,7 @@
               {{ isSelected(localSettings.ashby_boards, slug) ? '✓ ' : '+ ' }}{{ slug }}
             </span>
           </div>
-          <b-input v-model="ashbyText" size="is-small" placeholder="Ajouter manuellement (ex: linear, vercel)" />
+          <b-input v-model="ashbyText" size="is-small" :placeholder="t('settings.ats_manual')" />
         </div>
       </div>
     </div>
@@ -304,7 +309,7 @@
       >
         <h2 class="title is-5 mb-0">
           <b-icon icon="robot-outline" class="mr-2" type="is-primary" />
-          Moteur IA &amp; clés par provider
+          {{ t('settings.sec_ai') }}
         </h2>
         <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
           <span v-if="localSettings" class="tag is-primary is-light is-small">
@@ -317,19 +322,19 @@
       <div v-if="openSections.ai && localSettings" class="mt-4 pt-3" style="border-top: 1px solid #eef2f7;">
         <div class="columns">
           <div class="column is-4">
-            <b-field label="Provider IA">
+            <b-field :label="t('settings.ai_provider')">
               <b-select v-model="localSettings.ai_provider" expanded>
-                <option value="pollinations">✨ Pollinations AI (Gratuit sans clé)</option>
-                <option value="groq">⚡ Groq Free Tier (Llama 3.3 70B)</option>
-                <option value="gemini">🌟 Google Gemini Free Tier</option>
-                <option value="ollama">🖥️ Ollama (Local 100% gratuit)</option>
-                <option value="openai">🔑 OpenAI / Compatible</option>
-                <option value="none">⚙️ Heuristique locale Rust</option>
+                <option value="pollinations">{{ t('settings.ai_prov_pollinations') }}</option>
+                <option value="groq">{{ t('settings.ai_prov_groq') }}</option>
+                <option value="gemini">{{ t('settings.ai_prov_gemini') }}</option>
+                <option value="ollama">{{ t('settings.ai_prov_ollama') }}</option>
+                <option value="openai">{{ t('settings.ai_prov_openai') }}</option>
+                <option value="none">{{ t('settings.ai_prov_none') }}</option>
               </b-select>
             </b-field>
           </div>
           <div class="column is-4">
-            <b-field label="Modèle IA">
+            <b-field :label="t('settings.ai_model')">
               <div class="is-flex is-flex-direction-column" style="gap: 0.4rem;">
                 <b-select
                   v-model="selectedModelOption"
@@ -344,14 +349,14 @@
                     {{ opt.label }}
                   </option>
                   <option v-if="localSettings.ai_provider !== 'none'" value="__custom__">
-                    Autre modèle personnalisé...
+                    {{ t('settings.ai_model_custom') }}
                   </option>
                 </b-select>
                 <b-input
                   v-if="showCustomModelInput && localSettings.ai_provider !== 'none'"
                   v-model="activeAiModel"
                   size="is-small"
-                  placeholder="Nom exact du modèle"
+                  :placeholder="t('settings.ai_model_ph')"
                 />
               </div>
             </b-field>
@@ -375,15 +380,23 @@
 
 <script setup lang="ts">
 import type { AiProviderConfig, ApiSettings, UserCriteria } from '~/composables/useJobFinder'
+import type { LocaleCode } from '~/composables/useI18n'
 
 const {
   criteria,
   settings,
   atsPresets,
   saveUserCriteria,
+  saveLanguagePreference,
   saveUserSettings,
   extractCvText,
 } = useJobFinder()
+const { locales, t, setLocale } = useI18n()
+
+function onLanguageSelect(code: LocaleCode) {
+  setLocale(code)
+  void saveLanguagePreference(code)
+}
 
 // Seuls les critères de recherche basiques sont dépliés par défaut (et réductibles)
 const openSections = reactive({
@@ -544,15 +557,15 @@ const aiKeyEnabled = computed(() => {
 
 const aiKeyLabel = computed(() => {
   const p = localSettings.value?.ai_provider || 'none'
-  if (p === 'pollinations') return 'Clé API IA (optionnelle)'
-  if (!aiKeyEnabled.value) return 'Clé API IA (non requise)'
-  return 'Clé API IA'
+  if (p === 'pollinations') return t('settings.ai_key_opt')
+  if (!aiKeyEnabled.value) return t('settings.ai_key_none')
+  return t('settings.ai_key')
 })
 
 const aiKeyPlaceholder = computed(() => {
   const p = localSettings.value?.ai_provider || 'none'
-  if (p === 'pollinations') return 'Clé Pollinations (optionnelle)'
-  if (!aiKeyEnabled.value) return 'Non requise'
+  if (p === 'pollinations') return t('settings.ai_key_ph_opt')
+  if (!aiKeyEnabled.value) return t('settings.ai_key_ph_none')
   return 'AIza... / gsk_... / sk-...'
 })
 
@@ -600,7 +613,7 @@ async function onCvFileSelected(event: Event) {
     localCriteria.value.cv_filename = file.name
     localCriteria.value.cv_text = text
     cvImportOk.value = true
-    cvImportMsg.value = `CV "${file.name}" extrait (${text.length} caractères) — matching des 10 premières offres relancé.`
+    cvImportMsg.value = t('settings.cv_extracted', { name: file.name, len: text.length })
     scheduleAutoSaveCriteria(true, 400)
   } catch (e: any) {
     cvImportOk.value = false
@@ -614,7 +627,7 @@ function scheduleAutoSaveCriteria(regenerateTop10 = false, delayMs = 1200) {
   if (isHydratingCriteria.value || !localCriteria.value) return
   if (regenerateTop10) pendingRegenTop10 = true
   if (autoSaveTimer) clearTimeout(autoSaveTimer)
-  criteriaSavedMsg.value = delayMs >= 5000 ? `Sauvegarde auto dans ${Math.round(delayMs / 1000)} s...` : ''
+  criteriaSavedMsg.value = delayMs >= 5000 ? t('settings.autosave_in', { s: Math.round(delayMs / 1000) }) : ''
   autoSaveTimer = setTimeout(async () => {
     if (!localCriteria.value) return
     const regen = pendingRegenTop10
@@ -627,7 +640,7 @@ function scheduleAutoSaveCriteria(regenerateTop10 = false, delayMs = 1200) {
         keywords: splitCsv(keywordsText.value),
       }
       await saveUserCriteria(payload, regen)
-      criteriaSavedMsg.value = regen ? 'Profil sauvegardé & top 10 régénéré' : '✓ Sauvegardé'
+      criteriaSavedMsg.value = regen ? t('settings.profile_saved_regen') : t('settings.saved')
     } finally {
       savingCriteria.value = false
     }
@@ -644,7 +657,6 @@ watch(
     remote_preference: localCriteria.value?.remote_preference,
     any_remote: localCriteria.value?.any_remote,
     geo_scope: localCriteria.value?.geo_scope,
-    preferred_language: localCriteria.value?.preferred_language,
     contract_type: localCriteria.value?.contract_type,
     salary_min: localCriteria.value?.salary_min,
     salary_max: localCriteria.value?.salary_max,
@@ -702,7 +714,7 @@ function scheduleAutoSaveSettings() {
         ashby_boards: splitCsv(ashbyText.value),
       }
       await saveUserSettings(payload)
-      settingsSavedMsg.value = '✓ Sauvegardé'
+      settingsSavedMsg.value = t('settings.saved')
     } finally {
       savingSettings.value = false
     }

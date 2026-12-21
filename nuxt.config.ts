@@ -10,7 +10,10 @@ export default defineNuxtConfig({
   ],
   app: {
     head: {
-      title: 'JobFinder — CDI & Freelance',
+      title: 'RoleScout — CDI & Freelance',
+      link: [
+        { rel: 'icon', type: 'image/png', href: '/rolescout-logo.png' },
+      ],
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' },
       ],

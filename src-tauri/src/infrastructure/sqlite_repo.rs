@@ -1,9 +1,10 @@
-use crate::domain::entities::{ApiSettings, JobOffer, JobStatus, UserCriteria};
+use crate::domain::entities::{ApiSettings, JobComment, JobOffer, JobStatus, UserCriteria};
 use crate::domain::ports::JobRepository;
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use std::path::Path;
 use std::sync::Mutex;
+use uuid::Uuid;
 
 pub struct SqliteJobRepository {
     conn: Mutex<Connection>,
@@ -103,15 +104,16 @@ impl JobRepository for SqliteJobRepository {
         let now = Utc::now().to_rfc3339();
 
         for job in jobs {
-            let existing: Option<(String, Option<String>)> = {
+            let existing: Option<(String, Option<String>, String)> = {
                 let mut stmt = tx
-                    .prepare("SELECT status, decision_at FROM jobs WHERE id = ?1")
+                    .prepare("SELECT status, decision_at, payload FROM jobs WHERE id = ?1")
                     .map_err(|e| e.to_string())?;
                 let mut rows = stmt.query(params![job.id]).map_err(|e| e.to_string())?;
                 if let Some(row) = rows.next().map_err(|e| e.to_string())? {
                     Some((
                         row.get(0).map_err(|e| e.to_string())?,
                         row.get(1).map_err(|e| e.to_string())?,
+                        row.get(2).map_err(|e| e.to_string())?,
                     ))
                 } else {
                     None
@@ -119,11 +121,44 @@ impl JobRepository for SqliteJobRepository {
             };
 
             let mut to_store = job.clone();
-            if let Some((status_str, decision_at)) = existing {
+            if let Some((status_str, decision_at, existing_payload)) = existing {
                 if let Ok(parsed) = serde_json::from_str::<JobStatus>(&format!("\"{}\"", status_str)) {
                     to_store.status = parsed;
                 }
                 to_store.decision_at = decision_at;
+                if let Ok(existing_job) = serde_json::from_str::<JobOffer>(&existing_payload) {
+                    // Merge sources & URLs without duplicates
+                    for src in existing_job.sources {
+                        if !to_store.sources.contains(&src) {
+                            to_store.sources.push(src);
+                        }
+                    }
+                    for u in existing_job.source_urls {
+                        if !u.is_empty() && !to_store.source_urls.contains(&u) {
+                            to_store.source_urls.push(u);
+                        }
+                    }
+                    // Preserve user comments
+                    for c in existing_job.comments {
+                        if !to_store.comments.iter().any(|x| x.id == c.id) {
+                            to_store.comments.push(c);
+                        }
+                    }
+                    // Preserve existing AI analysis if incoming offer isn't AI-analyzed
+                    if !to_store.ai_analyzed && existing_job.ai_analyzed {
+                        to_store.ai_summary = existing_job.ai_summary;
+                        to_store.ai_pitch = existing_job.ai_pitch;
+                        to_store.ai_missing_points = existing_job.ai_missing_points;
+                        to_store.ai_cover_letter = existing_job.ai_cover_letter;
+                        to_store.ai_analyzed = true;
+                    }
+                    if to_store.ai_company_info.is_empty() && !existing_job.ai_company_info.is_empty() {
+                        to_store.ai_company_info = existing_job.ai_company_info;
+                    }
+                    if to_store.ai_geo_scope.is_none() && existing_job.ai_geo_scope.is_some() {
+                        to_store.ai_geo_scope = existing_job.ai_geo_scope;
+                    }
+                }
             }
 
             let status_raw = serde_json::to_string(&to_store.status)
@@ -208,6 +243,69 @@ impl JobRepository for SqliteJobRepository {
         } else {
             Ok(None)
         }
+    }
+
+    fn add_job_comment(&self, id: &str, content: &str) -> Result<Option<JobOffer>, String> {
+        let trimmed = content.trim();
+        if trimmed.is_empty() {
+            return Err("Le commentaire ne peut pas être vide.".to_string());
+        }
+
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT payload FROM jobs WHERE id = ?1")
+            .map_err(|e| e.to_string())?;
+        let mut rows = stmt.query(params![id]).map_err(|e| e.to_string())?;
+        let Some(row) = rows.next().map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
+        let payload: String = row.get(0).map_err(|e| e.to_string())?;
+        let mut job: JobOffer = serde_json::from_str(&payload).map_err(|e| e.to_string())?;
+        drop(rows);
+        drop(stmt);
+
+        let now = Utc::now().to_rfc3339();
+        job.comments.push(JobComment {
+            id: Uuid::new_v4().to_string(),
+            content: trimmed.to_string(),
+            created_at: now.clone(),
+        });
+
+        let new_payload = serde_json::to_string(&job).map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE jobs SET payload = ?1, updated_at = ?2 WHERE id = ?3",
+            params![new_payload, now, id],
+        )
+        .map_err(|e| e.to_string())?;
+
+        Ok(Some(job))
+    }
+
+    fn delete_job_comment(&self, id: &str, comment_id: &str) -> Result<Option<JobOffer>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT payload FROM jobs WHERE id = ?1")
+            .map_err(|e| e.to_string())?;
+        let mut rows = stmt.query(params![id]).map_err(|e| e.to_string())?;
+        let Some(row) = rows.next().map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
+        let payload: String = row.get(0).map_err(|e| e.to_string())?;
+        let mut job: JobOffer = serde_json::from_str(&payload).map_err(|e| e.to_string())?;
+        drop(rows);
+        drop(stmt);
+
+        let now = Utc::now().to_rfc3339();
+        job.comments.retain(|c| c.id != comment_id);
+
+        let new_payload = serde_json::to_string(&job).map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE jobs SET payload = ?1, updated_at = ?2 WHERE id = ?3",
+            params![new_payload, now, id],
+        )
+        .map_err(|e| e.to_string())?;
+
+        Ok(Some(job))
     }
 
     fn clear_unseen_jobs(&self) -> Result<(), String> {

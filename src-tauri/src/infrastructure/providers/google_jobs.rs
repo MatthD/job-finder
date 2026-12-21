@@ -206,6 +206,7 @@ pub async fn fetch(
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         });
     }
 

@@ -5,10 +5,10 @@
       <div class="column is-10-desktop is-12-mobile">
         <div class="columns is-multiline is-variable is-2 mb-0">
           <div class="column is-4-desktop is-6-tablet is-12-mobile">
-            <b-field label="Recherche mots-clés" label-position="on-border">
+            <b-field :label="t('filter.keywords')" label-position="on-border">
               <b-input
                 v-model="filter.query"
-                placeholder="Rust, Nuxt, Paris..."
+                :placeholder="t('filter.keywords_placeholder')"
                 clearable
                 @update:model-value="onFilterChange"
               />
@@ -16,64 +16,65 @@
           </div>
 
           <div class="column is-4-desktop is-6-tablet is-6-mobile">
-            <b-field label="Provider" label-position="on-border">
+            <b-field :label="t('filter.provider')" label-position="on-border">
               <b-select v-model="sourceModel" expanded @update:model-value="onSelectChange">
-                <option value="">🔌 Tous providers</option>
+                <option value="">{{ t('filter.all_providers') }}</option>
                 <option value="france_travail">🇫🇷 France Travail</option>
                 <option value="adzuna">🔎 Adzuna</option>
                 <option value="google_jobs">🌐 Google Jobs</option>
                 <option value="their_stack">⚡ TheirStack</option>
+                <option value="fantastic_jobs">🌟 Fantastic.jobs</option>
                 <option value="greenhouse">🌱 Greenhouse</option>
                 <option value="lever">⚙️ Lever</option>
                 <option value="ashby">🚀 Ashby</option>
-                <option value="demo">🧪 Démo</option>
+                <option value="demo">🧪 {{ t('format.source_demo') }}</option>
               </b-select>
             </b-field>
           </div>
 
           <div class="column is-4-desktop is-6-tablet is-6-mobile">
-            <b-field label="Contrat" label-position="on-border">
+            <b-field :label="t('filter.contract')" label-position="on-border">
               <b-select v-model="contractModel" expanded @update:model-value="onSelectChange">
-                <option value="">💼 CDI &amp; Freelance</option>
-                <option value="cdi">🏢 CDI uniquement</option>
-                <option value="freelance">🚀 Freelance uniquement</option>
+                <option value="">{{ t('filter.contract_both') }}</option>
+                <option value="cdi">{{ t('filter.contract_cdi') }}</option>
+                <option value="freelance">{{ t('filter.contract_freelance') }}</option>
               </b-select>
             </b-field>
           </div>
 
           <div class="column is-4-desktop is-6-tablet is-6-mobile">
-            <b-field label="Remote" label-position="on-border">
+            <b-field :label="t('filter.remote')" label-position="on-border">
               <b-select v-model="remoteModel" expanded @update:model-value="onSelectChange">
-                <option value="">🌍 Tous modes</option>
-                <option value="full_remote">🏠 Full Remote</option>
-                <option value="hybrid">🔀 Hybride</option>
-                <option value="onsite">📍 Sur site</option>
+                <option value="">{{ t('filter.remote_all') }}</option>
+                <option value="full_remote">{{ t('filter.remote_full') }}</option>
+                <option value="hybrid">{{ t('filter.remote_hybrid') }}</option>
+                <option value="onsite">{{ t('filter.remote_onsite') }}</option>
               </b-select>
             </b-field>
           </div>
 
           <div class="column is-4-desktop is-6-tablet is-6-mobile">
-            <b-field label="Zone géo" label-position="on-border">
+            <b-field :label="t('filter.geo')" label-position="on-border">
               <b-select v-model="geoModel" expanded @update:model-value="onGeoChange">
-                <option value="">🌐 Toutes zones</option>
-                <option value="france">🇫🇷 France</option>
-                <option value="germany">🇩🇪 Allemagne</option>
-                <option value="luxembourg">🇱🇺 Luxembourg</option>
-                <option value="united_kingdom">🇬🇧 Grande-Bretagne</option>
-                <option value="switzerland">🇨🇭 Suisse</option>
-                <option value="europe">🇪🇺 Europe</option>
-                <option value="us">🇺🇸 US</option>
-                <option value="asia">🌏 Asie</option>
-                <option value="world">🌎 World</option>
+                <option value="">{{ t('filter.geo_all') }}</option>
+                <option value="france">{{ t('geo.france') }}</option>
+                <option value="germany">{{ t('geo.germany') }}</option>
+                <option value="luxembourg">{{ t('geo.luxembourg') }}</option>
+                <option value="united_kingdom">{{ t('geo.united_kingdom') }}</option>
+                <option value="switzerland">{{ t('geo.switzerland') }}</option>
+                <option value="europe">{{ t('geo.europe') }}</option>
+                <option value="us">{{ t('geo.us') }}</option>
+                <option value="asia">{{ t('geo.asia') }}</option>
+                <option value="world">{{ t('geo.world') }}</option>
               </b-select>
             </b-field>
           </div>
 
           <div class="column is-4-desktop is-6-tablet is-12-mobile">
-            <b-field label="Trier par" label-position="on-border">
+            <b-field :label="t('filter.sort')" label-position="on-border">
               <b-select v-model="filter.sort_by" expanded @update:model-value="onSelectChange">
-                <option value="match_score">🎯 Meilleur matching</option>
-                <option value="highest_salary">💰 Salaire le plus haut</option>
+                <option value="match_score">{{ t('filter.sort_match') }}</option>
+                <option value="highest_salary">{{ t('filter.sort_salary') }}</option>
               </b-select>
             </b-field>
           </div>
@@ -89,7 +90,7 @@
           expanded
           @click="runSearch"
         >
-          Scanner 7 APIs
+          {{ t('filter.scan') }}
         </b-button>
 
         <b-button
@@ -100,25 +101,25 @@
           expanded
           @click="reanalyzeAi()"
         >
-          ✨ Relancer l'IA
+          {{ t('filter.rerun_ai') }}
         </b-button>
 
         <div class="is-flex is-justify-content-center">
           <b-switch v-model="filter.only_with_salary" size="is-small" @update:model-value="onSelectChange">
-            💰 Salaire exposé
+            {{ t('filter.salary_only') }}
           </b-switch>
         </div>
       </div>
     </div>
 
-    <div v-if="summary || jobs.length > 0" class="is-size-7 mt-2 is-flex is-flex-wrap-wrap is-align-items-center" style="gap: 0.55rem; color: #cbd5e1;">
+    <div v-if="summary || jobs.length > 0" class="jf-filter-summary is-size-7 mt-2 is-flex is-flex-wrap-wrap is-align-items-center" style="gap: 0.55rem;">
       <span v-if="summary">
-        ⚡ <strong>{{ summary.total_fetched }}</strong> brutes →
-        <strong>{{ summary.total_after_dedup }}</strong> uniques
-        ({{ summary.duplicates_merged }} doublons fusionnés)
+        ⚡ <strong>{{ loading ? (summary.total_fetched || '—') : summary.total_fetched }}</strong> {{ t('filter.summary_raw') }} →
+        <strong>{{ loading && summary.total_after_dedup === 0 ? '—' : summary.total_after_dedup }}</strong> {{ t('filter.summary_unique') }}
+        ({{ t('filter.summary_merged', { count: loading && summary.duplicates_merged === 0 ? '—' : summary.duplicates_merged }) }})
       </span>
       <span v-else>
-        📦 <strong>{{ jobs.length }}</strong> offres en base
+        📦 <strong>{{ jobs.length }}</strong> {{ t('filter.in_db') }}
       </span>
       <span
         v-for="[src, count] in displayedSourceCounts"
@@ -126,10 +127,10 @@
         class="tag is-small"
         :class="isSourceActive(src) ? 'is-primary' : 'is-dark'"
         style="cursor: pointer;"
-        title="Cliquer pour filtrer sur ce provider"
+        :title="t('filter.click_provider')"
         @click="toggleSourceTag(src)"
       >
-        {{ src }}: {{ count }}
+        {{ src }}: {{ count === null ? '—' : count }}
       </span>
     </div>
 
@@ -138,6 +139,12 @@
     </div>
 
     <div v-if="loading || aiLoading" class="mt-2">
+      <div v-if="loading && progressLabel" class="jf-progress-label is-size-7 mb-1">
+        {{ progressLabel }}
+      </div>
+      <div v-else-if="aiLoading" class="jf-progress-label is-size-7 mb-1">
+        {{ t('swipe.ai_running') }}
+      </div>
       <b-progress size="is-small" :type="aiLoading ? 'is-warning' : 'is-success'" />
     </div>
   </div>
@@ -152,9 +159,43 @@ import {
   type RemotePolicy,
 } from '~/composables/useJobFinder'
 
-const { jobs, filter, summary, loading, aiLoading, runSearch, reanalyzeAi, refreshFilteredJobs } = useJobFinder()
+const {
+  jobs,
+  filter,
+  summary,
+  loading,
+  aiLoading,
+  searchProgress,
+  liveProviderCounts,
+  runSearch,
+  reanalyzeAi,
+  refreshFilteredJobs,
+} = useJobFinder()
+const { t } = useI18n()
 
-const displayedSourceCounts = computed<[string, number][]>(() => {
+const progressLabel = computed(() => {
+  const p = searchProgress.value
+  if (!p) return ''
+  if (p.phase === 'fetching') return t('progress.fetching_all')
+  if (p.phase === 'provider_done') {
+    const pending = Object.entries(liveProviderCounts.value)
+      .filter(([, count]) => count === null)
+      .map(([name]) => name)
+    if (pending.length > 0) {
+      return t('progress.fetching_providers', { providers: pending.slice(0, 3).join(', ') })
+    }
+    return t('progress.fetched_done', { count: p.fetched_so_far })
+  }
+  if (p.phase === 'dedup') return t('progress.dedup')
+  if (p.phase === 'geo') return t('progress.geo')
+  if (p.phase === 'scoring') return t('progress.scoring')
+  return ''
+})
+
+const displayedSourceCounts = computed<[string, number | null][]>(() => {
+  if (loading.value && Object.keys(liveProviderCounts.value).length > 0) {
+    return Object.entries(liveProviderCounts.value)
+  }
   if (summary.value?.source_counts?.length) {
     return summary.value.source_counts
   }
@@ -201,6 +242,7 @@ const labelToApiSource: Record<string, ApiSource> = {
   Adzuna: 'adzuna',
   'Google Jobs': 'google_jobs',
   TheirStack: 'their_stack',
+  'Fantastic.jobs': 'fantastic_jobs',
   Greenhouse: 'greenhouse',
   Lever: 'lever',
   Ashby: 'ashby',

@@ -33,6 +33,8 @@ pub fn run() {
             commands::search_jobs,
             commands::get_jobs,
             commands::update_job_status,
+            commands::add_job_comment,
+            commands::delete_job_comment,
             commands::rescore_saved_jobs,
             commands::reanalyze_ai_jobs,
             commands::ensure_ai_for_top_jobs,

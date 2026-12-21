@@ -53,16 +53,30 @@ impl BatchSeparators {
     }
 }
 
+fn resolve_language_label(raw: &str) -> (&'static str, &'static str) {
+    match raw.trim().to_lowercase().replace('_', "-").as_str() {
+        "fr" => ("fr", "French (Français)"),
+        "en" => ("en", "English"),
+        "it" => ("it", "Italian (Italiano)"),
+        "de" => ("de", "German (Deutsch)"),
+        "de-at" => ("de-AT", "Austrian German (Österreichisches Deutsch)"),
+        "pl" => ("pl", "Polish (Polski)"),
+        "pt" => ("pt", "Portuguese (Português)"),
+        "es" => ("es", "Spanish (Español)"),
+        "nl" => ("nl", "Dutch (Nederlands)"),
+        "zh" => ("zh", "Simplified Chinese (简体中文)"),
+        "ja" => ("ja", "Japanese (日本語)"),
+        "ar" => ("ar", "Arabic (العربية)"),
+        _ => ("en", "English"),
+    }
+}
+
 /// Build a single AI prompt containing:
 /// 1) Candidate profile (criteria + CV / LinkedIn plain text)
 /// 2) Up to 10 jobs separated by unique timestamp+ID markers
 /// 3) Sub-separators for Score, Summary (+fit +hiring process), Convergence/Pitch, Missing, Cover Letter.
 pub fn build_batch_prompt(jobs: &[JobOffer], criteria: &UserCriteria, sep: &BatchSeparators) -> String {
-    let lang = if criteria.preferred_language.trim().is_empty() {
-        "fr"
-    } else {
-        criteria.preferred_language.trim()
-    };
+    let (lang, lang_name) = resolve_language_label(&criteria.preferred_language);
 
     let profile_text = criteria.build_profile_text();
     let profile_section = if profile_text.is_empty() {
@@ -98,7 +112,7 @@ pub fn build_batch_prompt(jobs: &[JobOffer], criteria: &UserCriteria, sep: &Batc
 
     format!(
         "Tu es un coach carrière et expert recrutement tech.\n\
-        LANGUE OBLIGATOIRE : Rédige ABSOLUMENT toute ta réponse dans la langue ISO `{lang}`, même si les offres sont dans une autre langue.\n\n\
+        LANGUE OBLIGATOIRE : Rédige ABSOLUMENT toute ta réponse en **{lang_name}** (code ISO `{lang}`), même si les offres sont dans une autre langue.\n\n\
         === PROFIL CANDIDAT ===\n\
         Métier visé: {title}\n\
         Mots-clés: {keywords}\n\
@@ -344,11 +358,11 @@ pub fn parse_geo_classification_response(raw: &str, token: &str) -> Vec<(String,
 
 /// Build a structured prompt to research company facts (with web search grounding if supported).
 pub fn build_company_info_prompt(company_name: &str, job_title: &str, offer_url: &str, lang: &str) -> String {
-    let language = if lang.trim().is_empty() { "fr" } else { lang.trim() };
+    let (language, lang_name) = resolve_language_label(lang);
     format!(
         "Utilise la recherche web pour synthétiser les informations vérifiées sur l'entreprise **{company}** (poste : {title}, lien : {url}).\n\
         SOURCES PRIVILÉGIÉES : pour la **date de création** et l'**adresse exacte du siège social**, privilégie le **site officiel** de l'entreprise et les registres officiels (**Pappers.fr**, **Societe.com**, **INSEE/SIRENE**, **Crunchbase**, **LinkedIn Company**). Indique la source entre parenthèses si disponible.\n\
-        LANGUE OBLIGATOIRE : Rédige toute la réponse dans la langue ISO `{language}`.\n\
+        LANGUE OBLIGATOIRE : Rédige toute la réponse en **{lang_name}** (code ISO `{language}`).\n\
         FORMAT : Markdown léger bien structuré avec **gras**, *italique*, sauts de ligne et smileys.\n\
         Inclus obligatoirement ces rubriques (si une info est introuvable, indique-le clairement en *italique* sans inventer) :\n\
         - 📅 **Date de création** : ...\n\
@@ -535,6 +549,7 @@ mod tests {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         }
     }
 

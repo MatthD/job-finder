@@ -3,45 +3,45 @@
     <!-- Prompt to fill CV / LinkedIn profile if empty -->
     <div v-if="!hasProfileData" class="jf-profile-cta mb-4 is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.75rem;">
       <div class="is-size-7">
-        <strong>Profil incomplet :</strong> ajoutez votre <strong>CV</strong> (PDF, TXT, MD) dans les réglages pour un matching IA beaucoup plus précis.
+        <strong>{{ t('swipe.incomplete_title') }}</strong> {{ t('swipe.incomplete_desc') }}
       </div>
       <b-button type="is-primary" size="is-small" outlined icon-left="account-edit" @click="$emit('open-settings')">
-        Compléter mon profil
+        {{ t('swipe.complete_profile') }}
       </b-button>
     </div>
 
     <div v-if="!currentJob" class="box has-text-centered py-6">
       <b-icon icon="cards-outline" size="is-large" type="is-primary" />
-      <h2 class="title is-4 mt-3">Aucune nouvelle offre à swiper</h2>
+      <h2 class="title is-4 mt-3">{{ t('swipe.empty_title') }}</h2>
       <p class="subtitle is-6 has-text-grey">
-        Lancez un scan multi-APIs ou ajustez vos filtres pour découvrir de nouvelles opportunités.
+        {{ t('swipe.empty_desc') }}
       </p>
       <b-button type="is-primary" icon-left="radar" :loading="loading" @click="runSearch">
-        Scanner les 7 APIs maintenant
+        {{ t('swipe.empty_cta') }}
       </b-button>
     </div>
 
     <div v-else>
       <!-- Back button when inspecting an offer from Kanban / History -->
-      <div v-if="readonlyMode" class="is-flex is-justify-content-space-between is-align-items-center mb-3 px-1">
-        <b-button type="is-light" size="is-small" icon-left="arrow-left" @click="$emit('back')">
-          Retour au suivi
+      <div v-if="readonlyMode" class="is-flex is-justify-content-space-between is-align-items-center mb-4 px-1">
+        <b-button type="is-primary" size="is-medium" icon-left="arrow-left" @click="$emit('back')">
+          {{ t('swipe.back_to_tracker') }}
         </b-button>
-        <span class="tag is-rounded is-info is-light">
-          Consultation — statut : {{ currentJob.status }}
+        <span class="tag is-rounded is-medium is-info is-light has-text-weight-semibold">
+          {{ t('swipe.readonly_status', { status: formatStatusLabel(currentJob.status) }) }}
         </span>
       </div>
 
       <!-- Progress indicator -->
       <div v-else class="is-flex is-justify-content-space-between is-align-items-center mb-3 px-1">
         <span class="tag is-rounded is-light">
-          📋 Offre 1 / {{ pendingJobs.length }} restantes
+          {{ t('swipe.progress', { count: pendingJobs.length }) }}
         </span>
         <span v-if="aiLoading" class="tag is-rounded is-warning is-light">
-          ✨ Analyse IA de l'offre en cours...
+          {{ t('swipe.ai_running') }}
         </span>
         <span v-else class="is-size-7 has-text-grey">
-          Glissez la carte ou utilisez les boutons
+          {{ t('swipe.hint') }}
         </span>
       </div>
 
@@ -57,10 +57,10 @@
         @pointercancel="onPointerUp"
       >
         <div v-if="dragX > 35" class="jf-stamp jf-stamp-like" :style="{ opacity: Math.min(1, dragX / 110) }">
-          LIKER
+          {{ t('swipe.stamp_like') }}
         </div>
         <div v-if="dragX < -35" class="jf-stamp jf-stamp-pass" :style="{ opacity: Math.min(1, -dragX / 110) }">
-          PASSER
+          {{ t('swipe.stamp_pass') }}
         </div>
 
         <!-- Top row: Logo + Company Name + Score % (no "Match" word) -->
@@ -109,19 +109,19 @@
               <template #content>
                 <div class="is-size-7" style="line-height: 1.5;">
                   <div class="has-text-weight-bold mb-2">
-                    À quel point cette offre est faite pour vous
+                    {{ t('swipe.score_title') }}
                   </div>
                   <div class="is-flex is-align-items-center mb-1" style="gap: 0.45rem; white-space: nowrap;">
                     <span class="jf-tier-dot jf-dot-bronze"></span>
-                    <span><strong>Bronze</strong> — Bon potentiel</span>
+                    <span><strong>{{ t('swipe.tier_bronze') }}</strong> — {{ t('swipe.tier_bronze_desc') }}</span>
                   </div>
                   <div class="is-flex is-align-items-center mb-1" style="gap: 0.45rem; white-space: nowrap;">
                     <span class="jf-tier-dot jf-dot-silver"></span>
-                    <span><strong>Argent</strong> — Ça match</span>
+                    <span><strong>{{ t('swipe.tier_silver') }}</strong> — {{ t('swipe.tier_silver_desc') }}</span>
                   </div>
                   <div class="is-flex is-align-items-center" style="gap: 0.45rem; white-space: nowrap;">
                     <span class="jf-tier-dot jf-dot-gold"></span>
-                    <span><strong>Or</strong> — Offre prioritaire</span>
+                    <span><strong>{{ t('swipe.tier_gold') }}</strong> — {{ t('swipe.tier_gold_desc') }}</span>
                   </div>
                 </div>
               </template>
@@ -137,7 +137,7 @@
           <div class="column is-6">
             <div class="jf-big-metric">
               <div class="is-size-7 has-text-grey has-text-weight-semibold is-uppercase mb-1">
-                Politique Remote / Lieu
+                {{ t('swipe.remote_policy') }}
               </div>
               <div class="jf-big-value has-text-success-dark">
                 {{ formatRemoteLabel(currentJob.remote_policy, currentJob.city) }}
@@ -148,10 +148,10 @@
           <div class="column is-6">
             <div class="jf-big-metric">
               <div class="is-size-7 has-text-grey has-text-weight-semibold is-uppercase mb-1">
-                {{ currentJob.is_tjm ? 'TJM' : 'Salaire' }}
+                {{ currentJob.is_tjm ? t('swipe.tjm') : t('swipe.salary') }}
               </div>
               <div class="jf-big-value" :class="currentJob.salary_display ? 'has-text-success-dark' : 'has-text-grey'">
-                💰 {{ currentJob.salary_display || 'Non communiqué' }}
+                💰 {{ currentJob.salary_display || t('swipe.salary_unknown') }}
               </div>
             </div>
           </div>
@@ -167,7 +167,7 @@
               :disabled="readonlyMode"
               @click="passCurrent"
             >
-              ❌ Passer
+              {{ t('swipe.pass') }}
             </b-button>
 
             <b-button
@@ -177,7 +177,7 @@
               :icon-left="showDetails ? 'chevron-up' : 'chevron-down'"
               @click="showDetails = !showDetails"
             >
-              {{ showDetails ? 'Masquer les détails' : 'Détails de l’offre' }}
+              {{ showDetails ? t('swipe.details_hide') : t('swipe.details_show') }}
             </b-button>
 
             <button
@@ -188,7 +188,7 @@
               @click="likeCurrent"
             >
               <b-icon icon="heart" class="mr-2 jf-like-heart" />
-              <span>Liker · {{ currentJob.match_score }}%</span>
+              <span>{{ t('swipe.like') }} · {{ currentJob.match_score }}%</span>
             </button>
           </div>
         </div>
@@ -203,7 +203,7 @@
             :icon-left="showDetails ? 'chevron-up' : 'chevron-down'"
             @click="showDetails = !showDetails"
           >
-            {{ showDetails ? 'Masquer les détails' : 'Voir les détails de l’offre' }}
+            {{ showDetails ? t('swipe.details_hide') : t('swipe.details_show_mobile') }}
           </b-button>
         </div>
 
@@ -211,12 +211,12 @@
         <div v-if="showDetails" class="jf-details-anthracite">
           <div class="is-flex is-justify-content-space-between is-align-items-center mb-3 is-flex-wrap-wrap" style="gap: 0.5rem;">
             <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
-              <h3 class="title is-5 mb-0">Détails de l'offre</h3>
+              <h3 class="title is-5 mb-0">{{ t('swipe.details_title') }}</h3>
               <span class="tag is-dark is-small">{{ formatLanguageBadge(currentJob.language) }}</span>
               <span v-if="currentJob.description_is_html" class="tag is-info is-small">HTML</span>
             </div>
             <span v-if="currentJob.published_at" class="is-size-7" style="color: #cbd5e1;">
-              Publiée : {{ formatDate(currentJob.published_at) }}
+              {{ t('swipe.published') }} {{ formatDate(currentJob.published_at) }}
             </span>
           </div>
 
@@ -237,7 +237,7 @@
 
           <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.75rem;">
             <div class="is-size-7" style="color: #cbd5e1;">
-              Cliquer sur le lien déplace automatiquement l'offre dans <strong>Postulé</strong>.
+              {{ t('swipe.apply_hint') }}
             </div>
             <b-button
               type="is-primary"
@@ -245,7 +245,7 @@
               icon-right="open-in-new"
               @click="openOfferAndApply(currentJob)"
             >
-              Voir l'offre &amp; Postuler
+              {{ t('swipe.apply_btn') }}
             </b-button>
           </div>
         </div>
@@ -254,7 +254,7 @@
       <!-- Mobile Touch Action Buttons -->
       <div class="jf-mobile-controls is-flex is-justify-content-center is-align-items-center mt-4" style="gap: 1rem;">
         <b-button type="is-danger" rounded size="is-medium" :disabled="readonlyMode" @click="passCurrent">
-          ❌ Passer
+          {{ t('swipe.pass') }}
         </b-button>
         <b-button
           type="is-info"
@@ -275,6 +275,9 @@
         </button>
       </div>
 
+      <!-- Slot inserted below the main offer card and before the AI bubbles (e.g. follow-up comments) -->
+      <slot name="after-card" />
+
       <!-- 1. Points essentiels de l'offre -->
       <div class="jf-ai-bubble jf-ai-summary-bubble">
         <div
@@ -283,7 +286,7 @@
         >
           <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
             <span class="is-size-5">✨</span>
-            <h3 class="title is-6 mb-0 has-text-info-dark">Points essentiels de l'offre</h3>
+            <h3 class="title is-6 mb-0 has-text-info-dark">{{ t('swipe.ai_summary_title') }}</h3>
           </div>
         </div>
         <div
@@ -294,11 +297,11 @@
           <ul v-if="currentJob.ai_summary?.length" class="ml-4" style="list-style: disc; line-height: 1.55;">
             <li v-for="(point, i) in currentJob.ai_summary" :key="i">{{ point }}</li>
           </ul>
-          <p v-else class="is-size-7 has-text-grey">Résumé en cours de génération.</p>
+          <p v-else class="is-size-7 has-text-grey">{{ t('swipe.ai_summary_empty') }}</p>
         </div>
         <div class="jf-bubble-toggle" @click="expandedBubbles.summary = !expandedBubbles.summary">
           <b-icon :icon="expandedBubbles.summary ? 'chevron-up' : 'chevron-down'" size="is-small" />
-          <span>{{ expandedBubbles.summary ? 'Réduire' : 'Voir tout' }}</span>
+          <span>{{ expandedBubbles.summary ? t('swipe.collapse') : t('swipe.see_all') }}</span>
         </div>
       </div>
 
@@ -310,7 +313,7 @@
         >
           <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
             <span class="is-size-5">🏢</span>
-            <h3 class="title is-6 mb-0 has-text-success-dark">Infos sur la compagnie — {{ currentJob.company_name }}</h3>
+            <h3 class="title is-6 mb-0 has-text-success-dark">{{ t('swipe.ai_company_title', { company: currentJob.company_name }) }}</h3>
           </div>
         </div>
         <div
@@ -325,15 +328,15 @@
             v-html="formattedCompanyInfo"
           ></div>
           <p v-else-if="aiLoading" class="is-size-7 has-text-grey">
-            🔍 Recherche d'informations sur {{ currentJob.company_name }} en cours...
+            {{ t('swipe.ai_company_loading', { company: currentJob.company_name }) }}
           </p>
           <p v-else class="is-size-7 has-text-grey">
-            Les informations entreprise seront générées avec l'analyse IA (utilisez « Relancer l'IA » pour forcer une mise à jour).
+            {{ t('swipe.ai_company_empty') }}
           </p>
         </div>
         <div class="jf-bubble-toggle" @click="expandedBubbles.company = !expandedBubbles.company">
           <b-icon :icon="expandedBubbles.company ? 'chevron-up' : 'chevron-down'" size="is-small" />
-          <span>{{ expandedBubbles.company ? 'Réduire' : 'Voir tout' }}</span>
+          <span>{{ expandedBubbles.company ? t('swipe.collapse') : t('swipe.see_all') }}</span>
         </div>
       </div>
 
@@ -346,7 +349,7 @@
           <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
             <span class="is-size-5">🎯</span>
             <h3 class="title is-6 mb-0 has-text-warning-dark">
-              Pourquoi cette offre vous correspond &amp; comment orienter la discussion
+              {{ t('swipe.ai_pitch_title') }}
             </h3>
           </div>
         </div>
@@ -359,7 +362,7 @@
             {{ currentJob.ai_pitch }}
           </div>
           <div v-if="currentJob.matched_terms?.length" class="is-flex is-flex-wrap-wrap mt-2" style="gap: 0.35rem;">
-            <span class="is-size-7 has-text-weight-semibold mr-1">Termes détectés :</span>
+            <span class="is-size-7 has-text-weight-semibold mr-1">{{ t('swipe.matched_terms') }}</span>
             <span
               v-for="term in currentJob.matched_terms"
               :key="term"
@@ -371,7 +374,7 @@
         </div>
         <div class="jf-bubble-toggle" @click="expandedBubbles.pitch = !expandedBubbles.pitch">
           <b-icon :icon="expandedBubbles.pitch ? 'chevron-up' : 'chevron-down'" size="is-small" />
-          <span>{{ expandedBubbles.pitch ? 'Réduire' : 'Voir tout' }}</span>
+          <span>{{ expandedBubbles.pitch ? t('swipe.collapse') : t('swipe.see_all') }}</span>
         </div>
       </div>
 
@@ -383,7 +386,7 @@
         >
           <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
             <span class="is-size-5">⚠️</span>
-            <h3 class="title is-6 mb-0 has-text-danger-dark">Éléments à prendre en considération</h3>
+            <h3 class="title is-6 mb-0 has-text-danger-dark">{{ t('swipe.ai_missing_title') }}</h3>
           </div>
         </div>
         <div
@@ -394,11 +397,11 @@
           <ul v-if="currentJob.ai_missing_points?.length" class="ml-4" style="list-style: disc; line-height: 1.55;">
             <li v-for="(gap, i) in currentJob.ai_missing_points" :key="i">{{ gap }}</li>
           </ul>
-          <p v-else class="is-size-7 has-text-grey">Aucun écart majeur identifié.</p>
+          <p v-else class="is-size-7 has-text-grey">{{ t('swipe.ai_missing_empty') }}</p>
         </div>
         <div class="jf-bubble-toggle" @click="expandedBubbles.missing = !expandedBubbles.missing">
           <b-icon :icon="expandedBubbles.missing ? 'chevron-up' : 'chevron-down'" size="is-small" />
-          <span>{{ expandedBubbles.missing ? 'Réduire' : 'Voir tout' }}</span>
+          <span>{{ expandedBubbles.missing ? t('swipe.collapse') : t('swipe.see_all') }}</span>
         </div>
       </div>
 
@@ -410,7 +413,7 @@
         >
           <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
             <span class="is-size-5">✉️</span>
-            <h3 class="title is-6 mb-0" style="color: #5b21b6;">Lettre de motivation personnalisée</h3>
+            <h3 class="title is-6 mb-0" style="color: #5b21b6;">{{ t('swipe.ai_cover_title') }}</h3>
           </div>
         </div>
         <div
@@ -419,7 +422,7 @@
           @click="!expandedBubbles.cover && (expandedBubbles.cover = true)"
         >
           <div class="content mb-3" style="white-space: pre-line; line-height: 1.6;">
-            {{ currentJob.ai_cover_letter || 'Aucune lettre générée pour cette offre.' }}
+            {{ currentJob.ai_cover_letter || t('swipe.ai_cover_empty') }}
           </div>
         </div>
         <div v-if="expandedBubbles.cover && currentJob.ai_cover_letter" class="mt-2">
@@ -430,12 +433,12 @@
             icon-left="content-copy"
             @click="copyCoverLetter"
           >
-            {{ copiedCover ? 'Copié !' : 'Copier la lettre' }}
+            {{ copiedCover ? t('swipe.copied') : t('swipe.copy_letter') }}
           </b-button>
         </div>
         <div class="jf-bubble-toggle" @click="expandedBubbles.cover = !expandedBubbles.cover">
           <b-icon :icon="expandedBubbles.cover ? 'chevron-up' : 'chevron-down'" size="is-small" />
-          <span>{{ expandedBubbles.cover ? 'Réduire' : 'Voir tout' }}</span>
+          <span>{{ expandedBubbles.cover ? t('swipe.collapse') : t('swipe.see_all') }}</span>
         </div>
       </div>
     </div>
@@ -478,6 +481,13 @@ const {
   updateJobStatus,
   openOfferAndApply,
 } = useJobFinder()
+const { t } = useI18n()
+
+function formatStatusLabel(status: string): string {
+  const key = `tracker.col_${status}`
+  const label = t(key)
+  return label === key ? status : label
+}
 
 const formattedCompanyInfo = computed(() => {
   if (!currentJob.value?.ai_company_info) return ''
@@ -485,7 +495,7 @@ const formattedCompanyInfo = computed(() => {
 })
 
 const pendingJobs = computed(() => jobs.value.filter((j) => j.status === 'new'))
-const activeJobId = ref<string | null>(null)
+const activeJobId = useState<string | null>('jf-active-job-id', () => null)
 
 const currentJob = computed(() => {
   if (props.jobOverride) return props.jobOverride
@@ -505,7 +515,7 @@ const expandedBubbles = reactive({
   company: false,
 })
 const copiedCover = ref(false)
-const lastAutoAnalyzedId = ref<string | null>(null)
+const autoAnalyzedIds = useState<Record<string, boolean>>('jf-auto-analyzed-ids', () => ({}))
 const isDragging = ref(false)
 const startX = ref(0)
 const dragX = ref(0)
@@ -534,13 +544,13 @@ watch(
     if (!newId || !currentJob.value) return
     const provider = settings.value?.ai_provider || 'none'
     if (provider === 'none') return
-    if (lastAutoAnalyzedId.value === newId) return
+    if (autoAnalyzedIds.value[newId]) return
 
     const needsOfferAi = !currentJob.value.ai_analyzed
     const needsCompanyAi = !currentJob.value.ai_company_info
 
     if (needsOfferAi || needsCompanyAi) {
-      lastAutoAnalyzedId.value = newId
+      autoAnalyzedIds.value[newId] = true
       reanalyzeAi(newId)
     }
   },

@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { detectSystemLocale, useI18n } from '~/composables/useI18n'
 
 export type ContractType = 'cdi' | 'freelance' | 'both'
 export type RemotePolicy = 'full_remote' | 'hybrid' | 'onsite' | 'unknown'
@@ -18,6 +20,12 @@ export type JobStatus = 'new' | 'liked' | 'applied' | 'in_process' | 'rejected' 
 export interface MatchedTerm {
   term: string
   kind: 'job_title' | 'keyword' | 'both' | string
+}
+
+export interface JobComment {
+  id: string
+  content: string
+  created_at: string
 }
 
 export interface JobOffer {
@@ -54,6 +62,7 @@ export interface JobOffer {
   ai_analyzed?: boolean
   status: JobStatus
   decision_at?: string | null
+  comments?: JobComment[]
 }
 
 export interface UserCriteria {
@@ -87,6 +96,7 @@ export interface ApiSettings {
   adzuna_country: string
   rapidapi_key: string
   theirstack_api_key: string
+  fantastic_jobs_api_key?: string
   greenhouse_boards: string[]
   lever_companies: string[]
   ashby_boards: string[]
@@ -109,6 +119,7 @@ export type ApiSource =
   | 'adzuna'
   | 'google_jobs'
   | 'their_stack'
+  | 'fantastic_jobs'
   | 'greenhouse'
   | 'lever'
   | 'ashby'
@@ -135,40 +146,65 @@ export interface SearchSummary {
   warnings: string[]
 }
 
+export interface SearchProgressEvent {
+  phase: 'fetching' | 'provider_done' | 'dedup' | 'geo' | 'scoring' | 'done' | string
+  provider: string
+  fetched_so_far: number
+  provider_count: number
+  skipped: boolean
+  unique_count: number
+  duplicates_merged: number
+}
+
+const ALL_PROVIDER_LABELS = [
+  'France Travail',
+  'Adzuna',
+  'Google Jobs',
+  'TheirStack',
+  'Fantastic.jobs',
+  'Greenhouse',
+  'Lever',
+  'Ashby',
+]
+
 export function formatRemoteLabel(policy: RemotePolicy, city?: string | null): string {
+  const { t } = useI18n()
   switch (policy) {
     case 'full_remote':
-      return '🏠 100% Full Remote'
+      return t('format.remote_full')
     case 'hybrid':
-      return city ? `🔀 Hybride · ${city}` : '🔀 Hybride'
+      return city ? `${t('format.remote_hybrid')} · ${city}` : t('format.remote_hybrid')
     case 'onsite':
-      return city ? `📍 Sur site · ${city}` : '📍 Sur site'
+      return city ? `${t('format.remote_onsite')} · ${city}` : t('format.remote_onsite')
     default:
-      return city ? `📍 Lieu · ${city}` : 'Politique non précisée'
+      return city ? `${t('format.remote_location')} · ${city}` : t('format.remote_unknown')
   }
 }
 
 export function formatContractLabel(c: ContractType): string {
+  const { t } = useI18n()
   switch (c) {
     case 'cdi':
-      return '🏢 CDI'
+      return t('format.contract_cdi')
     case 'freelance':
-      return '🚀 Freelance'
+      return t('format.contract_freelance')
     case 'both':
-      return '💼 CDI / Freelance'
+      return t('format.contract_both')
   }
 }
 
 export function formatSourceLabel(src: string): string {
+  const { t } = useI18n()
   const map: Record<string, string> = {
     france_travail: 'France Travail',
     adzuna: 'Adzuna',
     google_jobs: 'Google Jobs',
     their_stack: 'TheirStack',
+    fantastic_jobs: 'Fantastic.jobs',
     greenhouse: 'Greenhouse',
     lever: 'Lever',
     ashby: 'Ashby',
-    demo: 'Démo',
+    demo: t('format.source_demo'),
   }
   return map[src] || src
 }
@@ -179,23 +215,23 @@ export function formatLanguageBadge(lang: string): string {
     en: '🇬🇧 EN',
     es: '🇪🇸 ES',
     de: '🇩🇪 DE',
+    it: '🇮🇹 IT',
+    pl: '🇵🇱 PL',
+    pt: '🇵🇹 PT',
+    nl: '🇳🇱 NL',
+    zh: '🇨🇳 ZH',
+    ja: '🇯🇵 JA',
+    ar: '🇸🇦 AR',
   }
-  return map[lang?.toLowerCase()] || `🌐 ${(lang || 'FR').toUpperCase()}`
+  return map[lang?.toLowerCase()] || `🌐 ${(lang || 'EN').toUpperCase()}`
 }
 
 export function formatGeoScopeBadge(geo?: GeoScope | null): string {
-  const map: Record<string, string> = {
-    france: '🇫🇷 France',
-    germany: '🇩🇪 Allemagne',
-    luxembourg: '🇱🇺 Luxembourg',
-    united_kingdom: '🇬🇧 Grande-Bretagne',
-    switzerland: '🇨🇭 Suisse',
-    europe: '🇪🇺 Europe',
-    us: '🇺🇸 US',
-    asia: '🌏 Asie',
-    world: '🌎 World',
-  }
-  return geo ? map[geo] || '' : ''
+  if (!geo) return ''
+  const { t } = useI18n()
+  const key = `geo.${geo}`
+  const val = t(key)
+  return val === key ? '' : val
 }
 
 function escapeHtml(str: string): string {
@@ -212,11 +248,12 @@ function escapeRegExp(str: string): string {
 }
 
 function tooltipLabelForTerm(word: string, details: MatchedTerm[]): string {
+  const { t } = useI18n()
   const found = details.find((d) => d.term.toLowerCase() === word.toLowerCase())
-  if (!found) return 'Matché : Mot-clé / Métier'
-  if (found.kind === 'job_title') return 'Matché : Métier / Poste'
-  if (found.kind === 'keyword') return 'Matché : Mot-clé / Stack'
-  return 'Matché : Métier & Mot-clé'
+  if (!found) return t('format.tip_default')
+  if (found.kind === 'job_title') return t('format.tip_title')
+  if (found.kind === 'keyword') return t('format.tip_keyword')
+  return t('format.tip_both')
 }
 
 export function renderLightMarkdown(raw: string): string {
@@ -298,6 +335,8 @@ export function useJobFinder() {
   const aiLoading = useState<boolean>('jf-ai-loading', () => false)
   const companyInfoLoading = useState<boolean>('jf-company-info-loading', () => false)
   const errorMsg = useState<string | null>('jf-error', () => null)
+  const searchProgress = useState<SearchProgressEvent | null>('jf-search-progress', () => null)
+  const liveProviderCounts = useState<Record<string, number | null>>('jf-live-provider-counts', () => ({}))
 
   const filter = useState<SearchFilter>('jf-filter', () => ({
     query: '',
@@ -321,8 +360,8 @@ export function useJobFinder() {
         invoke<JobOffer[]>('get_jobs', { filter: null }),
       ])
       criteria.value = c
-      if (typeof navigator !== 'undefined' && !c.preferred_language) {
-        criteria.value.preferred_language = navigator.language.slice(0, 2).toLowerCase() || 'fr'
+      if (!c.preferred_language) {
+        criteria.value.preferred_language = detectSystemLocale()
       }
       settings.value = s
       atsPresets.value = presets
@@ -342,17 +381,80 @@ export function useJobFinder() {
   }
 
   async function runSearch() {
+    if (loading.value) return
     loading.value = true
     errorMsg.value = null
+
+    // Reset all counters to 0 / pending ("—") before each scan
+    const resetCounts: Record<string, number | null> = {}
+    for (const label of ALL_PROVIDER_LABELS) {
+      resetCounts[label] = null
+    }
+    liveProviderCounts.value = resetCounts
+    summary.value = {
+      total_fetched: 0,
+      total_after_dedup: 0,
+      duplicates_merged: 0,
+      source_counts: [],
+      warnings: [],
+    }
+    searchProgress.value = {
+      phase: 'fetching',
+      provider: '',
+      fetched_so_far: 0,
+      provider_count: 0,
+      skipped: false,
+      unique_count: 0,
+      duplicates_merged: 0,
+    }
+
+    let unlisten: UnlistenFn | null = null
     try {
+      try {
+        unlisten = await listen<SearchProgressEvent>('search-progress', (event) => {
+          const p = event.payload
+          searchProgress.value = p
+          if (p.phase === 'provider_done' && p.provider) {
+            liveProviderCounts.value = {
+              ...liveProviderCounts.value,
+              [p.provider]: p.provider_count,
+            }
+            if (summary.value) {
+              summary.value = {
+                ...summary.value,
+                total_fetched: p.fetched_so_far,
+              }
+            }
+          } else if (summary.value && (p.unique_count > 0 || p.duplicates_merged > 0)) {
+            summary.value = {
+              ...summary.value,
+              total_fetched: p.fetched_so_far || summary.value.total_fetched,
+              total_after_dedup: p.unique_count,
+              duplicates_merged: p.duplicates_merged,
+            }
+          }
+        })
+      } catch {
+        // Event listener unavailable in non-Tauri browser preview
+      }
+
       const [fetchedJobs, sum] = await invoke<[JobOffer[], SearchSummary]>('search_jobs', {
         filter: filter.value,
       })
       jobs.value = fetchedJobs
       summary.value = sum
+      const finalCounts: Record<string, number | null> = {}
+      for (const [src, count] of sum.source_counts) {
+        finalCounts[src] = count
+      }
+      liveProviderCounts.value = finalCounts
     } catch (e: any) {
       errorMsg.value = String(e)
     } finally {
+      if (unlisten) {
+        unlisten()
+      }
+      searchProgress.value = null
       loading.value = false
     }
   }
@@ -391,8 +493,46 @@ export function useJobFinder() {
   }
 
   async function updateJobStatus(id: string, status: JobStatus) {
+    const prev = jobs.value.find((j) => j.id === id)
+    if (prev) {
+      jobs.value = jobs.value.map((j) =>
+        j.id === id ? { ...j, status, decision_at: new Date().toISOString() } : j
+      )
+    }
     try {
       const updated = await invoke<JobOffer | null>('update_job_status', { id, status })
+      if (updated) {
+        jobs.value = jobs.value.map((j) => (j.id === id ? updated : j))
+      }
+    } catch (e: any) {
+      if (prev) {
+        jobs.value = jobs.value.map((j) => (j.id === id ? prev : j))
+      }
+      errorMsg.value = String(e)
+    }
+  }
+
+  async function addJobComment(id: string, content: string): Promise<boolean> {
+    const trimmed = content.trim()
+    if (!trimmed) return false
+    try {
+      const updated = await invoke<JobOffer | null>('add_job_comment', { id, content: trimmed })
+      if (updated) {
+        const idx = jobs.value.findIndex((j) => j.id === id)
+        if (idx !== -1) {
+          jobs.value[idx] = updated
+        }
+        return true
+      }
+    } catch (e: any) {
+      errorMsg.value = String(e)
+    }
+    return false
+  }
+
+  async function deleteJobComment(id: string, commentId: string) {
+    try {
+      const updated = await invoke<JobOffer | null>('delete_job_comment', { id, commentId })
       if (updated) {
         const idx = jobs.value.findIndex((j) => j.id === id)
         if (idx !== -1) {
@@ -414,6 +554,17 @@ export function useJobFinder() {
     }
     if (job.status === 'new' || job.status === 'liked') {
       await updateJobStatus(job.id, 'applied')
+    }
+  }
+
+  async function saveLanguagePreference(lang: string) {
+    if (!criteria.value) return
+    const updated: UserCriteria = { ...criteria.value, preferred_language: lang }
+    criteria.value = updated
+    try {
+      await invoke('save_criteria', { criteria: updated })
+    } catch (e: any) {
+      errorMsg.value = String(e)
     }
   }
 
@@ -471,6 +622,8 @@ export function useJobFinder() {
     aiLoading,
     companyInfoLoading,
     errorMsg,
+    searchProgress,
+    liveProviderCounts,
     filter,
     hasProfileData,
     initData,
@@ -480,8 +633,11 @@ export function useJobFinder() {
     fetchCompanyInfo,
     refreshFilteredJobs,
     updateJobStatus,
+    addJobComment,
+    deleteJobComment,
     openOfferAndApply,
     saveUserCriteria,
+    saveLanguagePreference,
     saveUserSettings,
     extractCvText,
   }

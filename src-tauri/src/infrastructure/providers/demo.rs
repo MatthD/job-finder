@@ -36,6 +36,7 @@ pub fn sample_jobs() -> Vec<JobOffer> {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         },
         JobOffer {
             id: "demo_2".to_string(),
@@ -71,6 +72,7 @@ pub fn sample_jobs() -> Vec<JobOffer> {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         },
         JobOffer {
             id: "demo_3".to_string(),
@@ -106,6 +108,7 @@ pub fn sample_jobs() -> Vec<JobOffer> {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         },
         JobOffer {
             id: "demo_4".to_string(),
@@ -141,6 +144,7 @@ pub fn sample_jobs() -> Vec<JobOffer> {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         },
         JobOffer {
             id: "demo_5".to_string(),
@@ -176,6 +180,7 @@ pub fn sample_jobs() -> Vec<JobOffer> {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         },
     ]
 }

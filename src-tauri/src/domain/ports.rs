@@ -9,5 +9,7 @@ pub trait JobRepository: Send + Sync {
     fn upsert_jobs(&self, jobs: &[JobOffer]) -> Result<(), String>;
     fn get_all_jobs(&self) -> Result<Vec<JobOffer>, String>;
     fn update_job_status(&self, id: &str, status: JobStatus) -> Result<Option<JobOffer>, String>;
+    fn add_job_comment(&self, id: &str, content: &str) -> Result<Option<JobOffer>, String>;
+    fn delete_job_comment(&self, id: &str, comment_id: &str) -> Result<Option<JobOffer>, String>;
     fn clear_unseen_jobs(&self) -> Result<(), String>;
 }

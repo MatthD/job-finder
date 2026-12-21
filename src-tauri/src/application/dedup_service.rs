@@ -102,6 +102,24 @@ fn merge_into(target: &mut JobOffer, incoming: JobOffer) {
             target.source_urls.push(u);
         }
     }
+    for c in incoming.comments {
+        if !target.comments.iter().any(|existing| existing.id == c.id) {
+            target.comments.push(c);
+        }
+    }
+    if !target.ai_analyzed && incoming.ai_analyzed {
+        target.ai_summary = incoming.ai_summary;
+        target.ai_pitch = incoming.ai_pitch;
+        target.ai_missing_points = incoming.ai_missing_points;
+        target.ai_cover_letter = incoming.ai_cover_letter;
+        target.ai_analyzed = true;
+    }
+    if target.ai_company_info.is_empty() && !incoming.ai_company_info.is_empty() {
+        target.ai_company_info = incoming.ai_company_info;
+    }
+    if target.ai_geo_scope.is_none() && incoming.ai_geo_scope.is_some() {
+        target.ai_geo_scope = incoming.ai_geo_scope;
+    }
     if !incoming.url.is_empty() && !target.source_urls.contains(&incoming.url) {
         target.source_urls.push(incoming.url.clone());
     }
@@ -173,6 +191,7 @@ mod tests {
             ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
+            comments: vec![],
         }
     }
 

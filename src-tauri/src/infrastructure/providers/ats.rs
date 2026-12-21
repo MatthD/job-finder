@@ -161,6 +161,7 @@ pub async fn fetch_greenhouse(
                             ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
+                            comments: vec![],
                         });
                     }
                 }
@@ -272,6 +273,7 @@ pub async fn fetch_lever(
                             ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
+                            comments: vec![],
                         });
                     }
                 }
@@ -384,6 +386,7 @@ pub async fn fetch_ashby(
                             ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
+                            comments: vec![],
                         });
                     }
                 }

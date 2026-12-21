@@ -1,6 +1,7 @@
 pub mod adzuna;
 pub mod ats;
 pub mod demo;
+pub mod fantastic_jobs;
 pub mod france_travail;
 pub mod google_jobs;
 pub mod theirstack;
@@ -182,35 +183,46 @@ pub async fn fetch_all_sources(
     criteria: &UserCriteria,
     settings: &ApiSettings,
 ) -> (Vec<JobOffer>, Vec<(String, usize)>, Vec<String>) {
+    fetch_all_sources_with_progress(criteria, settings, |_, _, _| {}).await
+}
+
+pub async fn fetch_all_sources_with_progress<F>(
+    criteria: &UserCriteria,
+    settings: &ApiSettings,
+    on_provider_done: F,
+) -> (Vec<JobOffer>, Vec<(String, usize)>, Vec<String>)
+where
+    F: Fn(&str, usize, bool) + Sync,
+{
     let client = Client::builder()
         .timeout(std::time::Duration::from_secs(18))
         .user_agent("JobFinder-Tauri/0.1")
         .build()
         .unwrap_or_else(|_| Client::new());
 
-    let (ft_res, adz_res, gg_res, ts_res, gh_res, lv_res, ab_res) = tokio::join!(
-        france_travail::fetch(&client, criteria, settings),
-        adzuna::fetch(&client, criteria, settings),
-        google_jobs::fetch(&client, criteria, settings),
-        theirstack::fetch(&client, criteria, settings),
-        ats::fetch_greenhouse(&client, criteria, settings),
-        ats::fetch_lever(&client, criteria, settings),
-        ats::fetch_ashby(&client, criteria, settings),
+    let notify = |name: &'static str, res: Result<Vec<JobOffer>, String>| {
+        let count = res.as_ref().map(|v| v.len()).unwrap_or(0);
+        let skipped = matches!(&res, Err(e) if e.starts_with("SKIP:"));
+        on_provider_done(name, count, skipped);
+        (name, res)
+    };
+
+    let (ft_res, adz_res, gg_res, ts_res, fj_res, gh_res, lv_res, ab_res) = tokio::join!(
+        async { notify("France Travail", france_travail::fetch(&client, criteria, settings).await) },
+        async { notify("Adzuna", adzuna::fetch(&client, criteria, settings).await) },
+        async { notify("Google Jobs", google_jobs::fetch(&client, criteria, settings).await) },
+        async { notify("TheirStack", theirstack::fetch(&client, criteria, settings).await) },
+        async { notify("Fantastic.jobs", fantastic_jobs::fetch(&client, criteria, settings).await) },
+        async { notify("Greenhouse", ats::fetch_greenhouse(&client, criteria, settings).await) },
+        async { notify("Lever", ats::fetch_lever(&client, criteria, settings).await) },
+        async { notify("Ashby", ats::fetch_ashby(&client, criteria, settings).await) },
     );
 
     let mut all_jobs = Vec::new();
     let mut source_counts = Vec::new();
     let mut warnings = Vec::new();
 
-    let results = [
-        ("France Travail", ft_res),
-        ("Adzuna", adz_res),
-        ("Google Jobs", gg_res),
-        ("TheirStack", ts_res),
-        ("Greenhouse", gh_res),
-        ("Lever", lv_res),
-        ("Ashby", ab_res),
-    ];
+    let results = [ft_res, adz_res, gg_res, ts_res, fj_res, gh_res, lv_res, ab_res];
 
     for (name, res) in results {
         match res {

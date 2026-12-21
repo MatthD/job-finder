@@ -6,7 +6,7 @@ use crate::infrastructure::ai_client::enrich_single_job_with_ai;
 use crate::infrastructure::profile_import;
 use crate::infrastructure::providers::ats::default_ats_presets;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 fn reset_ai_fields(job: &mut JobOffer) {
     job.ai_summary.clear();
@@ -50,10 +50,14 @@ pub fn get_ats_presets() -> AtsPresets {
 
 #[tauri::command]
 pub async fn search_jobs(
+    app: AppHandle,
     repo: State<'_, Arc<dyn JobRepository>>,
     filter: Option<SearchFilter>,
 ) -> Result<(Vec<JobOffer>, SearchSummary), String> {
-    execute_search(repo.inner().as_ref(), filter).await
+    execute_search(repo.inner().as_ref(), filter, |evt| {
+        let _ = app.emit("search-progress", evt);
+    })
+    .await
 }
 
 #[tauri::command]
@@ -72,6 +76,24 @@ pub fn update_job_status(
     status: JobStatus,
 ) -> Result<Option<JobOffer>, String> {
     repo.update_job_status(&id, status)
+}
+
+#[tauri::command]
+pub fn add_job_comment(
+    repo: State<'_, Arc<dyn JobRepository>>,
+    id: String,
+    content: String,
+) -> Result<Option<JobOffer>, String> {
+    repo.add_job_comment(&id, &content)
+}
+
+#[tauri::command]
+pub fn delete_job_comment(
+    repo: State<'_, Arc<dyn JobRepository>>,
+    id: String,
+    comment_id: String,
+) -> Result<Option<JobOffer>, String> {
+    repo.delete_job_comment(&id, &comment_id)
 }
 
 #[tauri::command]

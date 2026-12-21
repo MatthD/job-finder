@@ -57,6 +57,7 @@ pub enum ApiSource {
     Adzuna,
     GoogleJobs,
     TheirStack,
+    FantasticJobs,
     Greenhouse,
     Lever,
     Ashby,
@@ -84,6 +85,13 @@ impl Default for JobStatus {
 pub struct MatchedTerm {
     pub term: String,
     pub kind: String, // "job_title" | "keyword" | "both"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct JobComment {
+    pub id: String,
+    pub content: String,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,6 +140,8 @@ pub struct JobOffer {
     pub ai_analyzed: bool,
     pub status: JobStatus,
     pub decision_at: Option<String>,
+    #[serde(default)]
+    pub comments: Vec<JobComment>,
 }
 
 fn default_lang() -> String {
@@ -161,7 +171,7 @@ pub struct UserCriteria {
 }
 
 fn default_user_lang() -> String {
-    "fr".to_string()
+    "en".to_string()
 }
 
 impl UserCriteria {
@@ -237,6 +247,8 @@ pub struct ApiSettings {
     pub adzuna_country: String,
     pub rapidapi_key: String,
     pub theirstack_api_key: String,
+    #[serde(default)]
+    pub fantastic_jobs_api_key: String,
     pub greenhouse_boards: Vec<String>,
     pub lever_companies: Vec<String>,
     pub ashby_boards: Vec<String>,
@@ -311,6 +323,7 @@ impl Default for ApiSettings {
             adzuna_country: "fr".to_string(),
             rapidapi_key: String::new(),
             theirstack_api_key: String::new(),
+            fantastic_jobs_api_key: String::new(),
             greenhouse_boards: vec!["alan".to_string(), "datadog".to_string()],
             lever_companies: vec!["mistral".to_string(), "ledger".to_string()],
             ashby_boards: vec!["linear".to_string(), "ramp".to_string()],
