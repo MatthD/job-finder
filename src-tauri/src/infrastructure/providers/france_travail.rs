@@ -1,5 +1,9 @@
-use crate::models::{ApiSettings, ApiSource, ContractType, JobOffer, JobStatus, RemotePolicy, UserCriteria};
-use crate::providers::{extract_salary_from_text, infer_remote_policy};
+use crate::application::matching_service::parse_title_or_clauses;
+use crate::domain::entities::{ApiSettings, ApiSource, ContractType, JobOffer, JobStatus, RemotePolicy, UserCriteria};
+use crate::infrastructure::providers::{
+    decode_html_entities_if_escaped, detect_is_html, detect_language, extract_salary_from_text,
+    guess_company_logo, infer_remote_policy,
+};
 use reqwest::Client;
 use serde::Deserialize;
 
@@ -80,7 +84,11 @@ pub async fn fetch(
     }
     let token: TokenResp = token_resp.json().await.map_err(|e| e.to_string())?;
 
-    let keywords = urlencoding::encode(&criteria.job_title);
+    let first_title = parse_title_or_clauses(&criteria.job_title)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| criteria.job_title.clone());
+    let keywords = urlencoding::encode(&first_title);
     let url = format!(
         "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?motsCles={}&range=0-24",
         keywords
@@ -101,13 +109,22 @@ pub async fn fetch(
     let mut jobs = Vec::new();
     for item in data.resultats.unwrap_or_default() {
         let title = item.intitule.unwrap_or_else(|| "Poste sans titre".to_string());
-        let desc = item.description.unwrap_or_default();
+        let desc = decode_html_entities_if_escaped(&item.description.unwrap_or_default());
+        let description_is_html = detect_is_html(&desc);
+        let language = detect_language(&desc);
         let company_name = item
             .entreprise
             .as_ref()
             .and_then(|e| e.nom.clone())
             .unwrap_or_else(|| "Entreprise confidentielle".to_string());
-        let company_logo = item.entreprise.and_then(|e| e.logo);
+        let offer_url = item
+            .origine_offre
+            .and_then(|o| o.url_origine)
+            .unwrap_or_else(|| format!("https://candidat.francetravail.fr/offres/recherche/detail/{}", item.id));
+        let company_logo = item
+            .entreprise
+            .and_then(|e| e.logo)
+            .or_else(|| guess_company_logo(&company_name, &offer_url));
         let city = item.lieu_travail.and_then(|l| l.libelle);
 
         let contract_raw = item.type_contrat.unwrap_or_default().to_uppercase();
@@ -139,11 +156,6 @@ pub async fn fetch(
             }
         };
 
-        let offer_url = item
-            .origine_offre
-            .and_then(|o| o.url_origine)
-            .unwrap_or_else(|| format!("https://candidat.francetravail.fr/offres/recherche/detail/{}", item.id));
-
         jobs.push(JobOffer {
             id: format!("ft_{}", item.id),
             title,
@@ -159,12 +171,23 @@ pub async fn fetch(
             is_tjm,
             currency: "EUR".to_string(),
             description: desc,
+            description_is_html,
+            language,
             url: offer_url.clone(),
             sources: vec![ApiSource::FranceTravail],
             source_urls: vec![offer_url],
             published_at: item.date_creation,
             match_score: 0,
             match_reasons: vec![],
+            matched_terms: vec![],
+            matched_term_details: vec![],
+            ai_summary: vec![],
+            ai_pitch: String::new(),
+            ai_missing_points: vec![],
+            ai_cover_letter: String::new(),
+            ai_company_info: String::new(),
+            ai_geo_scope: None,
+            ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
         });

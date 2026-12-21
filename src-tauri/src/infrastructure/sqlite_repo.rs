@@ -1,24 +1,25 @@
-use crate::models::{ApiSettings, JobOffer, JobStatus, UserCriteria};
+use crate::domain::entities::{ApiSettings, JobOffer, JobStatus, UserCriteria};
+use crate::domain::ports::JobRepository;
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use std::path::Path;
 use std::sync::Mutex;
 
-pub struct Database {
+pub struct SqliteJobRepository {
     conn: Mutex<Connection>,
 }
 
-impl Database {
+impl SqliteJobRepository {
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
-        let db = Self {
+        let repo = Self {
             conn: Mutex::new(conn),
         };
-        db.init_schema()?;
-        Ok(db)
+        repo.init_schema()?;
+        Ok(repo)
     }
 
     fn init_schema(&self) -> Result<(), String> {
@@ -41,8 +42,10 @@ impl Database {
         )
         .map_err(|e| e.to_string())
     }
+}
 
-    pub fn get_criteria(&self) -> Result<UserCriteria, String> {
+impl JobRepository for SqliteJobRepository {
+    fn get_criteria(&self) -> Result<UserCriteria, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare("SELECT value FROM kv_store WHERE key = 'user_criteria'")
@@ -56,7 +59,7 @@ impl Database {
         }
     }
 
-    pub fn save_criteria(&self, criteria: &UserCriteria) -> Result<(), String> {
+    fn save_criteria(&self, criteria: &UserCriteria) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let json_str = serde_json::to_string(criteria).map_err(|e| e.to_string())?;
         conn.execute(
@@ -68,7 +71,7 @@ impl Database {
         Ok(())
     }
 
-    pub fn get_settings(&self) -> Result<ApiSettings, String> {
+    fn get_settings(&self) -> Result<ApiSettings, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare("SELECT value FROM kv_store WHERE key = 'api_settings'")
@@ -82,7 +85,7 @@ impl Database {
         }
     }
 
-    pub fn save_settings(&self, settings: &ApiSettings) -> Result<(), String> {
+    fn save_settings(&self, settings: &ApiSettings) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let json_str = serde_json::to_string(settings).map_err(|e| e.to_string())?;
         conn.execute(
@@ -94,13 +97,12 @@ impl Database {
         Ok(())
     }
 
-    pub fn upsert_jobs(&self, jobs: &[JobOffer]) -> Result<(), String> {
+    fn upsert_jobs(&self, jobs: &[JobOffer]) -> Result<(), String> {
         let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let now = Utc::now().to_rfc3339();
 
         for job in jobs {
-            // Preserve existing status & decision_at if the user already acted on this job
             let existing: Option<(String, Option<String>)> = {
                 let mut stmt = tx
                     .prepare("SELECT status, decision_at FROM jobs WHERE id = ?1")
@@ -154,7 +156,7 @@ impl Database {
         tx.commit().map_err(|e| e.to_string())
     }
 
-    pub fn get_all_jobs(&self) -> Result<Vec<JobOffer>, String> {
+    fn get_all_jobs(&self) -> Result<Vec<JobOffer>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare("SELECT payload FROM jobs ORDER BY match_score DESC, updated_at DESC")
@@ -170,7 +172,7 @@ impl Database {
         Ok(out)
     }
 
-    pub fn update_job_status(&self, id: &str, status: JobStatus) -> Result<Option<JobOffer>, String> {
+    fn update_job_status(&self, id: &str, status: JobStatus) -> Result<Option<JobOffer>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare("SELECT payload FROM jobs WHERE id = ?1")
@@ -208,7 +210,7 @@ impl Database {
         }
     }
 
-    pub fn clear_unseen_jobs(&self) -> Result<(), String> {
+    fn clear_unseen_jobs(&self) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute("DELETE FROM jobs WHERE status = 'new'", [])
             .map_err(|e| e.to_string())?;

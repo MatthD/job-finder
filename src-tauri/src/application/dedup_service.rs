@@ -1,8 +1,7 @@
-use crate::models::{ContractType, JobOffer, RemotePolicy};
+use crate::domain::entities::{ContractType, JobOffer, RemotePolicy};
 use regex::Regex;
 use strsim::jaro_winkler;
 
-/// Normalize a company name by removing legal suffixes, accents/punctuation, and extra spaces.
 pub fn normalize_company(name: &str) -> String {
     let lower = fold_accents(&name.to_lowercase());
     let re_punct = Regex::new(r"[^a-z0-9\s]").unwrap();
@@ -18,7 +17,6 @@ pub fn normalize_company(name: &str) -> String {
         .join(" ")
 }
 
-/// Normalize a job title by removing gender/contract/remote noise and punctuation.
 pub fn normalize_title(title: &str) -> String {
     let lower = fold_accents(&title.to_lowercase());
     let re_noise = Regex::new(r"\((h/f|f/h|m/f|f/m|cdi|cdd|freelance|remote|full remote|hybrid|hybride)\)").unwrap();
@@ -48,8 +46,6 @@ fn fold_accents(s: &str) -> String {
         .collect()
 }
 
-/// Merge and deduplicate job offers by proximity on (company_name + job_title).
-/// Returns (deduplicated_jobs, duplicates_merged_count).
 pub fn merge_and_deduplicate(offers: Vec<JobOffer>) -> (Vec<JobOffer>, usize) {
     let mut merged: Vec<JobOffer> = Vec::new();
     let mut norm_keys: Vec<(String, String)> = Vec::new();
@@ -77,7 +73,6 @@ pub fn merge_and_deduplicate(offers: Vec<JobOffer>) -> (Vec<JobOffer>, usize) {
                 jaro_winkler(&title_norm, existing_title)
             };
 
-            // Proximity match: both company and title must be close
             if comp_sim >= 0.86 && title_sim >= 0.82 {
                 matched_idx = Some(idx);
                 break;
@@ -97,7 +92,6 @@ pub fn merge_and_deduplicate(offers: Vec<JobOffer>) -> (Vec<JobOffer>, usize) {
 }
 
 fn merge_into(target: &mut JobOffer, incoming: JobOffer) {
-    // Merge sources
     for src in incoming.sources {
         if !target.sources.contains(&src) {
             target.sources.push(src);
@@ -111,45 +105,38 @@ fn merge_into(target: &mut JobOffer, incoming: JobOffer) {
     if !incoming.url.is_empty() && !target.source_urls.contains(&incoming.url) {
         target.source_urls.push(incoming.url.clone());
     }
-
-    // Prefer non-empty logo
     if target.company_logo.is_none() && incoming.company_logo.is_some() {
         target.company_logo = incoming.company_logo;
     }
-
-    // Prefer exposed salary
     if target.salary_display.is_none() && incoming.salary_display.is_some() {
         target.salary_display = incoming.salary_display;
         target.salary_min = incoming.salary_min;
         target.salary_max = incoming.salary_max;
         target.is_tjm = incoming.is_tjm;
     }
-
-    // Prefer known remote policy
     if target.remote_policy == RemotePolicy::Unknown && incoming.remote_policy != RemotePolicy::Unknown {
         target.remote_policy = incoming.remote_policy;
     }
-
-    // Prefer non-empty city
     if target.city.is_none() && incoming.city.is_some() {
         target.city = incoming.city;
     }
-
-    // If one is CDI and the other is Freelance, mark Both
+    if target.country.is_none() && incoming.country.is_some() {
+        target.country = incoming.country;
+    }
     if target.contract_type != incoming.contract_type {
         target.contract_type = ContractType::Both;
     }
-
-    // Keep richest description
     if incoming.description.len() > target.description.len() {
         target.description = incoming.description;
+        target.description_is_html = incoming.description_is_html;
+        target.language = incoming.language;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{ApiSource, JobStatus};
+    use crate::domain::entities::{ApiSource, JobStatus};
 
     fn make_offer(id: &str, company: &str, title: &str, source: ApiSource, salary: Option<&str>) -> JobOffer {
         JobOffer {
@@ -167,12 +154,23 @@ mod tests {
             is_tjm: false,
             currency: "EUR".to_string(),
             description: "Desc".to_string(),
+            description_is_html: false,
+            language: "fr".to_string(),
             url: format!("https://example.com/{id}"),
             sources: vec![source],
             source_urls: vec![format!("https://example.com/{id}")],
             published_at: None,
             match_score: 0,
             match_reasons: vec![],
+            matched_terms: vec![],
+            matched_term_details: vec![],
+            ai_summary: vec![],
+            ai_pitch: String::new(),
+            ai_missing_points: vec![],
+            ai_cover_letter: String::new(),
+            ai_company_info: String::new(),
+            ai_geo_scope: None,
+            ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
         }

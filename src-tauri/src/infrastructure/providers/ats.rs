@@ -1,20 +1,62 @@
-use crate::models::{ApiSettings, ApiSource, JobOffer, JobStatus, RemotePolicy, UserCriteria};
-use crate::providers::{extract_salary_from_text, infer_contract_type, infer_remote_policy, strip_html};
+use crate::application::matching_service::parse_title_or_clauses;
+use crate::domain::entities::{ApiSettings, ApiSource, AtsPresets, JobOffer, JobStatus, RemotePolicy, UserCriteria};
+use crate::infrastructure::providers::{
+    decode_html_entities_if_escaped, detect_is_html, detect_language, extract_salary_from_text,
+    guess_company_logo, infer_contract_type, infer_remote_policy,
+};
 use reqwest::Client;
 use serde::Deserialize;
 
-fn matches_query_loose(title: &str, desc: &str, criteria: &UserCriteria) -> bool {
-    let hay = format!("{} {}", title, desc).to_lowercase();
-    let title_words: Vec<&str> = criteria
-        .job_title
-        .split_whitespace()
-        .filter(|w| w.len() >= 3)
-        .collect();
-    if title_words.is_empty() && criteria.keywords.is_empty() {
+pub fn default_ats_presets() -> AtsPresets {
+    AtsPresets {
+        greenhouse: vec![
+            "alan", "datadog", "stripe", "figma", "notion", "airbnb", "gitlab", "coinbase",
+            "discord", "cloudflare", "databricks", "anthropic",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect(),
+        lever: vec![
+            "mistral", "ledger", "spotify", "netflix", "palantir", "welcometothejungle", "pennylane",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect(),
+        ashby: vec![
+            "linear", "ramp", "vercel", "openai", "replit", "perplexity", "cursor", "supabase",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect(),
+    }
+}
+
+/// OR logic: matches if ANY title clause word appears in title OR ANY keyword appears in title/desc.
+fn matches_query_or(title: &str, desc: &str, criteria: &UserCriteria) -> bool {
+    let title_lower = title.to_lowercase();
+    let desc_lower = desc.to_lowercase();
+    let clauses = parse_title_or_clauses(&criteria.job_title);
+
+    let has_title_clauses = !clauses.is_empty();
+    let has_keywords = criteria.keywords.iter().any(|k| !k.trim().is_empty());
+
+    if !has_title_clauses && !has_keywords {
         return true;
     }
-    title_words.iter().any(|w| hay.contains(&w.to_lowercase()))
-        || criteria.keywords.iter().any(|k| hay.contains(&k.to_lowercase()))
+
+    let title_match = clauses.iter().any(|clause| {
+        clause
+            .split_whitespace()
+            .filter(|w| w.len() >= 3)
+            .any(|w| title_lower.contains(&w.to_lowercase()))
+    });
+
+    let kw_match = criteria.keywords.iter().any(|k| {
+        let kt = k.trim().to_lowercase();
+        !kt.is_empty() && (title_lower.contains(&kt) || desc_lower.contains(&kt))
+    });
+
+    title_match || kw_match
 }
 
 fn capitalize_slug(slug: &str) -> String {
@@ -65,10 +107,12 @@ pub async fn fetch_greenhouse(
             if resp.status().is_success() {
                 if let Ok(data) = resp.json::<GhResp>().await {
                     for j in data.jobs.unwrap_or_default() {
-                        let desc = strip_html(&j.content.unwrap_or_default());
-                        if !matches_query_loose(&j.title, &desc, criteria) {
+                        let desc = decode_html_entities_if_escaped(&j.content.unwrap_or_default());
+                        if !matches_query_or(&j.title, &desc, criteria) {
                             continue;
                         }
+                        let description_is_html = detect_is_html(&desc);
+                        let language = detect_language(&desc);
                         let city = j.location.and_then(|l| l.name);
                         let remote_policy = infer_remote_policy(&format!(
                             "{} {} {}",
@@ -78,11 +122,12 @@ pub async fn fetch_greenhouse(
                         ));
                         let (salary_display, salary_min, salary_max, is_tjm) = extract_salary_from_text(&desc);
                         let contract_type = infer_contract_type(&format!("{} {}", j.title, desc));
+                        let company_name = capitalize_slug(slug);
                         all.push(JobOffer {
                             id: format!("gh_{}_{}", slug, j.id),
                             title: j.title,
-                            company_name: capitalize_slug(slug),
-                            company_logo: Some(format!("https://logo.clearbit.com/{}.com", slug)),
+                            company_logo: guess_company_logo(&company_name, &j.absolute_url),
+                            company_name,
                             remote_policy: if remote_policy == RemotePolicy::Unknown && city.is_some() {
                                 RemotePolicy::Onsite
                             } else {
@@ -97,12 +142,23 @@ pub async fn fetch_greenhouse(
                             is_tjm,
                             currency: "EUR".to_string(),
                             description: desc,
+                            description_is_html,
+                            language,
                             url: j.absolute_url.clone(),
                             sources: vec![ApiSource::Greenhouse],
                             source_urls: vec![j.absolute_url],
                             published_at: j.updated_at,
                             match_score: 0,
                             match_reasons: vec![],
+                            matched_terms: vec![],
+                            matched_term_details: vec![],
+                            ai_summary: vec![],
+                            ai_pitch: String::new(),
+                            ai_missing_points: vec![],
+                            ai_cover_letter: String::new(),
+                            ai_company_info: String::new(),
+                            ai_geo_scope: None,
+                            ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
                         });
@@ -121,6 +177,8 @@ struct LeverJob {
     text: String,
     #[serde(rename = "hostedUrl")]
     hosted_url: String,
+    #[serde(rename = "description")]
+    description_html: Option<String>,
     #[serde(rename = "descriptionPlain")]
     description_plain: Option<String>,
     #[serde(rename = "workplaceType")]
@@ -153,10 +211,17 @@ pub async fn fetch_lever(
             if resp.status().is_success() {
                 if let Ok(list) = resp.json::<Vec<LeverJob>>().await {
                     for j in list {
-                        let desc = j.description_plain.unwrap_or_default();
-                        if !matches_query_loose(&j.text, &desc, criteria) {
+                        let raw_desc = j
+                            .description_html
+                            .filter(|s| !s.trim().is_empty())
+                            .or(j.description_plain)
+                            .unwrap_or_default();
+                        let desc = decode_html_entities_if_escaped(&raw_desc);
+                        if !matches_query_or(&j.text, &desc, criteria) {
                             continue;
                         }
+                        let description_is_html = detect_is_html(&desc);
+                        let language = detect_language(&desc);
                         let city = j.categories.as_ref().and_then(|c| c.location.clone());
                         let commitment = j.categories.as_ref().and_then(|c| c.commitment.clone()).unwrap_or_default();
                         let wp = j.workplace_type.unwrap_or_default().to_lowercase();
@@ -171,12 +236,13 @@ pub async fn fetch_lever(
                         };
                         let (salary_display, salary_min, salary_max, is_tjm) = extract_salary_from_text(&desc);
                         let contract_type = infer_contract_type(&format!("{} {} {}", j.text, commitment, desc));
+                        let company_name = capitalize_slug(slug);
 
                         all.push(JobOffer {
                             id: format!("lv_{}_{}", slug, j.id),
                             title: j.text,
-                            company_name: capitalize_slug(slug),
-                            company_logo: Some(format!("https://logo.clearbit.com/{}.ai", slug)),
+                            company_logo: guess_company_logo(&company_name, &j.hosted_url),
+                            company_name,
                             remote_policy,
                             city,
                             country: None,
@@ -187,12 +253,23 @@ pub async fn fetch_lever(
                             is_tjm,
                             currency: "EUR".to_string(),
                             description: desc,
+                            description_is_html,
+                            language,
                             url: j.hosted_url.clone(),
                             sources: vec![ApiSource::Lever],
                             source_urls: vec![j.hosted_url],
                             published_at: None,
                             match_score: 0,
                             match_reasons: vec![],
+                            matched_terms: vec![],
+                            matched_term_details: vec![],
+                            ai_summary: vec![],
+                            ai_pitch: String::new(),
+                            ai_missing_points: vec![],
+                            ai_cover_letter: String::new(),
+                            ai_company_info: String::new(),
+                            ai_geo_scope: None,
+                            ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
                         });
@@ -221,6 +298,8 @@ struct AshbyJob {
     employment_type: Option<String>,
     #[serde(rename = "jobUrl")]
     job_url: String,
+    #[serde(rename = "descriptionHtml")]
+    description_html: Option<String>,
     #[serde(rename = "descriptionPlain")]
     description_plain: Option<String>,
     #[serde(rename = "publishedAt")]
@@ -246,10 +325,17 @@ pub async fn fetch_ashby(
             if resp.status().is_success() {
                 if let Ok(data) = resp.json::<AshbyResp>().await {
                     for j in data.jobs.unwrap_or_default() {
-                        let desc = j.description_plain.unwrap_or_default();
-                        if !matches_query_loose(&j.title, &desc, criteria) {
+                        let raw_desc = j
+                            .description_html
+                            .filter(|s| !s.trim().is_empty())
+                            .or(j.description_plain)
+                            .unwrap_or_default();
+                        let desc = decode_html_entities_if_escaped(&raw_desc);
+                        if !matches_query_or(&j.title, &desc, criteria) {
                             continue;
                         }
+                        let description_is_html = detect_is_html(&desc);
+                        let language = detect_language(&desc);
                         let remote_policy = if j.is_remote.unwrap_or(false) {
                             RemotePolicy::FullRemote
                         } else {
@@ -262,12 +348,13 @@ pub async fn fetch_ashby(
                             j.employment_type.unwrap_or_default(),
                             desc
                         ));
+                        let company_name = capitalize_slug(slug);
 
                         all.push(JobOffer {
                             id: format!("ab_{}_{}", slug, j.id),
                             title: j.title,
-                            company_name: capitalize_slug(slug),
-                            company_logo: Some(format!("https://logo.clearbit.com/{}.app", slug)),
+                            company_logo: guess_company_logo(&company_name, &j.job_url),
+                            company_name,
                             remote_policy,
                             city: j.location,
                             country: None,
@@ -278,12 +365,23 @@ pub async fn fetch_ashby(
                             is_tjm,
                             currency: "EUR".to_string(),
                             description: desc,
+                            description_is_html,
+                            language,
                             url: j.job_url.clone(),
                             sources: vec![ApiSource::Ashby],
                             source_urls: vec![j.job_url],
                             published_at: j.published_at,
                             match_score: 0,
                             match_reasons: vec![],
+                            matched_terms: vec![],
+                            matched_term_details: vec![],
+                            ai_summary: vec![],
+                            ai_pitch: String::new(),
+                            ai_missing_points: vec![],
+                            ai_cover_letter: String::new(),
+                            ai_company_info: String::new(),
+                            ai_geo_scope: None,
+                            ai_analyzed: false,
                             status: JobStatus::New,
                             decision_at: None,
                         });

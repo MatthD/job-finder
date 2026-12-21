@@ -1,5 +1,9 @@
-use crate::models::{ApiSettings, ApiSource, JobOffer, JobStatus, RemotePolicy, UserCriteria};
-use crate::providers::{extract_salary_from_text, infer_contract_type, infer_remote_policy};
+use crate::application::matching_service::parse_title_or_clauses;
+use crate::domain::entities::{ApiSettings, ApiSource, JobOffer, JobStatus, RemotePolicy, UserCriteria};
+use crate::infrastructure::providers::{
+    decode_html_entities_if_escaped, detect_is_html, detect_language, extract_salary_from_text,
+    guess_company_logo, infer_contract_type, infer_remote_policy,
+};
 use reqwest::Client;
 use serde::Deserialize;
 use serde_json::json;
@@ -41,10 +45,11 @@ pub async fn fetch(
         return Err("SKIP: Clé TheirStack non configurée".to_string());
     }
 
+    let title_or = parse_title_or_clauses(&criteria.job_title);
     let body = json!({
         "page": 0,
         "limit": 25,
-        "job_title_or": [criteria.job_title],
+        "job_title_or": if title_or.is_empty() { vec![criteria.job_title.clone()] } else { title_or },
         "posted_at_max_age_days": 30
     });
 
@@ -69,15 +74,20 @@ pub async fn fetch(
             .map(|v| v.to_string().trim_matches('"').to_string())
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let title = item.job_title.unwrap_or_default();
-        let desc = item.description.unwrap_or_default();
+        let desc = decode_html_entities_if_escaped(&item.description.unwrap_or_default());
+        let description_is_html = detect_is_html(&desc);
+        let language = detect_language(&desc);
         let company_name = item
             .company_object
             .as_ref()
             .and_then(|c| c.name.clone())
             .or(item.company)
             .unwrap_or_else(|| "Entreprise".to_string());
-        let company_logo = item.company_object.and_then(|c| c.logo);
         let offer_url = item.url.unwrap_or_default();
+        let company_logo = item
+            .company_object
+            .and_then(|c| c.logo)
+            .or_else(|| guess_company_logo(&company_name, &offer_url));
 
         let remote_policy = if item.remote.unwrap_or(false) {
             RemotePolicy::FullRemote
@@ -115,12 +125,23 @@ pub async fn fetch(
             is_tjm,
             currency: "USD".to_string(),
             description: desc,
+            description_is_html,
+            language,
             url: offer_url.clone(),
             sources: vec![ApiSource::TheirStack],
             source_urls: vec![offer_url],
             published_at: item.date_posted,
             match_score: 0,
             match_reasons: vec![],
+            matched_terms: vec![],
+            matched_term_details: vec![],
+            ai_summary: vec![],
+            ai_pitch: String::new(),
+            ai_missing_points: vec![],
+            ai_cover_letter: String::new(),
+            ai_company_info: String::new(),
+            ai_geo_scope: None,
+            ai_analyzed: false,
             status: JobStatus::New,
             decision_at: None,
         });

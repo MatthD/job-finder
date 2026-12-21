@@ -51,7 +51,7 @@
 
       <FilterBar v-if="activeTab !== 'settings'" />
 
-      <SwipeDeck v-if="activeTab === 'swipe'" />
+      <SwipeDeck v-if="activeTab === 'swipe'" @open-settings="activeTab = 'settings'" />
       <KanbanTracker v-else-if="activeTab === 'tracker'" />
       <SettingsPanel v-else />
     </main>

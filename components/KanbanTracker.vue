@@ -1,6 +1,14 @@
 <template>
   <div>
-    <b-tabs v-model="subTab" type="is-boxed" class="mb-4">
+    <!-- Full offer view (reuses SwipeDeck with Pass/Like disabled) -->
+    <SwipeDeck
+      v-if="selectedJob"
+      :job-override="selectedJob"
+      :readonly-mode="true"
+      @back="selectedJobId = null"
+    />
+
+    <b-tabs v-else v-model="subTab" type="is-boxed" class="mb-4">
       <b-tab-item :label="`Suivi Kanban (${savedCount})`" icon="view-column">
         <div class="columns is-variable is-3">
           <div
@@ -35,7 +43,13 @@
                   </span>
                 </div>
 
-                <div class="is-size-7 has-text-weight-semibold mb-2">{{ job.title }}</div>
+                <div
+                  class="is-size-7 has-text-weight-semibold mb-2"
+                  style="cursor: pointer; text-decoration: underline;"
+                  @click="selectedJobId = job.id"
+                >
+                  {{ job.title }}
+                </div>
 
                 <div class="is-size-7 has-text-grey mb-2">
                   <div>{{ formatRemoteLabel(job.remote_policy, job.city) }}</div>
@@ -48,15 +62,25 @@
                 </div>
 
                 <div class="is-flex is-justify-content-space-between is-align-items-center mt-2" style="gap: 0.4rem;">
-                  <b-button
-                    size="is-small"
-                    type="is-primary"
-                    outlined
-                    icon-left="open-in-new"
-                    @click="openOfferAndApply(job)"
-                  >
-                    Offre
-                  </b-button>
+                  <div class="buttons are-small mb-0">
+                    <b-button
+                      size="is-small"
+                      type="is-light"
+                      icon-left="eye-outline"
+                      @click="selectedJobId = job.id"
+                    >
+                      Fiche
+                    </b-button>
+                    <b-button
+                      size="is-small"
+                      type="is-primary"
+                      outlined
+                      icon-left="open-in-new"
+                      @click="openOfferAndApply(job)"
+                    >
+                      Offre
+                    </b-button>
+                  </div>
 
                   <b-select
                     size="is-small"
@@ -105,6 +129,9 @@
 
             <b-table-column label="Actions" v-slot="props">
               <div class="buttons are-small">
+                <b-button type="is-light" icon-left="eye-outline" @click="selectedJobId = props.row.id">
+                  Fiche
+                </b-button>
                 <b-button type="is-success" outlined icon-left="heart" @click="updateJobStatus(props.row.id, 'liked')">
                   Repêcher (Liked)
                 </b-button>
@@ -128,6 +155,10 @@ import {
 
 const { jobs, updateJobStatus, openOfferAndApply } = useJobFinder()
 const subTab = ref(0)
+const selectedJobId = ref<string | null>(null)
+const selectedJob = computed(() =>
+  selectedJobId.value ? jobs.value.find((j) => j.id === selectedJobId.value) ?? null : null
+)
 
 const columns: { status: JobStatus; label: string; icon: string; type: string }[] = [
   { status: 'liked', label: 'Liked', icon: 'heart', type: 'is-danger' },
